@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { LUM_VERTEX, LUM_FRAGMENT, COMPOSITE_VERTEX, COMPOSITE_FRAGMENT } from './skull-shaders.js';
+import { LUM_VERTEX, LUM_FRAGMENT, COMPOSITE_VERTEX, DOTS_FRAGMENT, COMPOSITE_FRAGMENT } from './skull-shaders.js';
 
 // Tunables. Lengths are CSS px.
 export const SKULL_TUNING = {
@@ -36,7 +36,9 @@ export const SKULL_TUNING = {
   chromeRoughness: 0.14,
   pulseHalfLife: 120,     // ms
   fov: 24,
-  fill: 1.18,             // bounding sphere diameter / min(canvas width, height)
+  fill: 1.32,             // bounding sphere diameter / min(canvas width, height); the largest that never clips at
+                          // yaw -0.9..0.3, pitch +-0.3 on the 1440x900, 1920x1080 and 390x844 stages (with lift)
+  lift: 0.1,              // camera aim below the pivot, in head radii: moves the skull up into the empty top margin
   jawRest: 0.24,
 };
 
@@ -153,33 +155,50 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   scene.add(root);
   const camera = new THREE.PerspectiveCamera(T.fov, 1, 0.01, 100);
 
-  const composite = new THREE.ShaderMaterial({
+  // Uniforms shared by the dot pass and the composite (same objects, so one update covers both).
+  const grid = {
+    uSize: { value: new THREE.Vector2(1, 1) },
+    uScale: { value: 1 },
+    uCell: { value: new THREE.Vector2(...T.cell) },
+    uPitch: { value: T.pitch },
+    uGrid: { value: new THREE.Vector2(1, 1) },
+    uDotMin: { value: T.dotMin },
+  };
+  const dotsMat = new THREE.ShaderMaterial({
     uniforms: {
+      ...grid,
       tLum: { value: null },
-      tChrome: { value: null },
-      uSize: { value: new THREE.Vector2(1, 1) },
-      uScale: { value: 1 },
-      uCell: { value: new THREE.Vector2(...T.cell) },
-      uPitch: { value: T.pitch },
-      uDotMin: { value: T.dotMin },
       uDotMax: { value: T.dotMax },
       uThreshLo: { value: T.threshLo },
       uThreshHi: { value: T.threshHi },
       uGain: { value: T.gain },
-      uDotLo: { value: srgb(T.dotLo) },
-      uDotHi: { value: srgb(T.dotHi) },
       uPulse: { value: 0 },
-      uLens: { value: new THREE.Vector3() },
-      uLensRadius: { value: T.lensRadius },
-      uLensSoft: { value: T.lensSoft },
-      uRing: { value: T.ring },
-      uPremultiply: { value: 1 },
       uGamma: { value: T.gamma },
       uAo: { value: T.ao },
       uEdge: { value: T.edge },
       uRimLight: { value: T.rimLight },
       uFangLight: { value: T.fangLight },
       uTeeth: { value: T.teeth },
+    },
+    vertexShader: COMPOSITE_VERTEX,
+    fragmentShader: DOTS_FRAGMENT,
+    blending: THREE.NoBlending,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const composite = new THREE.ShaderMaterial({
+    uniforms: {
+      ...grid,
+      tDots: { value: null },
+      tChrome: { value: null },
+      uChromeBox: { value: new THREE.Vector3(0, 0, 1) },
+      uDotLo: { value: srgb(T.dotLo) },
+      uDotHi: { value: srgb(T.dotHi) },
+      uLens: { value: new THREE.Vector3() },
+      uLensRadius: { value: T.lensRadius },
+      uLensSoft: { value: T.lensSoft },
+      uRing: { value: T.ring },
+      uPremultiply: { value: 1 },
     },
     vertexShader: COMPOSITE_VERTEX,
     fragmentShader: COMPOSITE_FRAGMENT,
@@ -204,6 +223,9 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   let cssH = canvas.clientHeight || canvas.height || 375;
   let lumRT = lumTarget(cssW, cssH);
   let chromeRT = null; // allocated on first lens use
+  const dotsRT = new THREE.WebGLRenderTarget(1, 1, { // one texel per braille dot
+    type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false,
+  });
   const lens = new THREE.Vector3();
   let pulseAmt = 0, pulseAt = 0;
 
@@ -217,8 +239,8 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     camera.aspect = aspect;
     camera.near = Math.max(0.001, d - radius * 1.5);
     camera.far = d + radius * 1.5;
-    camera.position.set(0, 0, d);
-    camera.lookAt(0, 0, 0);
+    camera.position.set(0, -T.lift * radius, d);
+    camera.lookAt(0, -T.lift * radius, 0);
     camera.updateProjectionMatrix();
     lumUniforms.uDepthNear.value = d - radius;
     lumUniforms.uDepthFar.value = d + radius;
@@ -227,7 +249,6 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   // Draws one frame into `target` (null = canvas). w, h: layout CSS px; scale: device px per CSS px.
   function draw({ target, lumT, chromeT, w, h, scale, lensV, premultiply }) {
     frame(w, h);
-    const u = composite.uniforms;
     const small = w < 600;
     const lensR = small ? T.lensRadiusSmall : T.lensRadius;
     const g = small ? T.smallScale : 1;
@@ -239,31 +260,48 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     renderer.render(scene, camera);
 
     const chromeOn = lensV.z > 0.001 && chromeT;
+    let cx = 0, cy = 0, cs = 1;
     if (chromeOn) {
-      const R = (lensR + T.lensSoft) * scale + 2;
-      const x = Math.floor(lensV.x * scale - R), y = Math.floor((h - lensV.y) * scale - R), s = Math.ceil(R * 2);
+      // The chrome target only covers the lens box: the camera renders that window of the full view.
+      cs = Math.ceil(2 * (lensR + T.lensSoft) * scale) + 4;
+      cx = Math.round(lensV.x * scale - cs / 2);
+      cy = Math.round(lensV.y * scale - cs / 2); // from the top
+      chromeT.setSize(cs, cs);
+      camera.setViewOffset(Math.round(w * scale), Math.round(h * scale), cx, cy, cs, cs);
       renderer.setRenderTarget(chromeT);
-      chromeT.scissor.set(x, y, s, s);
-      chromeT.scissorTest = true;
       renderer.clear();
       scene.overrideMaterial = chromeMat;
       renderer.render(scene, camera);
       scene.overrideMaterial = null;
-      chromeT.scissorTest = false;
+      camera.clearViewOffset();
+      renderer.setRenderTarget(null);
     }
 
-    u.tLum.value = lumT.texture;
+    const cw = T.cell[0] * g, ch = T.cell[1] * g;
+    const gw = Math.ceil(w / cw) * 2, gh = Math.ceil(h / ch) * 4;
+    dotsRT.setSize(gw, gh);
+    grid.uSize.value.set(w, h);
+    grid.uScale.value = scale;
+    grid.uCell.value.set(cw, ch);
+    grid.uPitch.value = T.pitch * g;
+    grid.uGrid.value.set(gw, gh);
+    grid.uDotMin.value = T.dotMin * g;
+    const du = dotsMat.uniforms;
+    du.tLum.value = lumT.texture;
+    du.uDotMax.value = T.dotMax * g;
+    du.uPulse.value = Math.min(1, pulseNow(performance.now()));
+    quad.material = dotsMat;
+    renderer.setRenderTarget(dotsRT);
+    renderer.render(quadScene, quadCam);
+
+    const u = composite.uniforms;
+    u.tDots.value = dotsRT.texture;
     u.tChrome.value = chromeOn ? chromeT.texture : null;
-    u.uSize.value.set(w, h);
-    u.uCell.value.set(T.cell[0] * g, T.cell[1] * g);
-    u.uPitch.value = T.pitch * g;
-    u.uDotMin.value = T.dotMin * g;
-    u.uDotMax.value = T.dotMax * g;
-    u.uScale.value = scale;
-    u.uPulse.value = Math.min(1, pulseNow(performance.now()));
+    u.uChromeBox.value.set(cx, cy, cs);
     u.uLens.value.set(lensV.x, lensV.y, chromeOn ? lensV.z : 0);
     u.uLensRadius.value = lensR;
     u.uPremultiply.value = premultiply ? 1 : 0;
+    quad.material = composite;
     renderer.setRenderTarget(target);
     renderer.render(quadScene, quadCam);
     renderer.setRenderTarget(null);
@@ -275,18 +313,11 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(cssW, cssH, false);
     lumRT.setSize(Math.ceil(cssW * T.lumScale), Math.ceil(cssH * T.lumScale));
-    if (chromeRT) {
-      const b = renderer.getDrawingBufferSize(new THREE.Vector2());
-      chromeRT.setSize(b.x, b.y);
-    }
   }
 
   function render() {
     renderer.info.reset();
-    if (lens.z > 0.001 && !chromeRT) {
-      const b = renderer.getDrawingBufferSize(new THREE.Vector2());
-      chromeRT = chromeTarget(b.x, b.y);
-    }
+    if (lens.z > 0.001 && !chromeRT) chromeRT = chromeTarget(1, 1); // sized to the lens box in draw()
     draw({ target: null, lumT: lumRT, chromeT: chromeRT, w: cssW, h: cssH, scale: renderer.getPixelRatio(), lensV: lens, premultiply: true });
   }
 
@@ -297,7 +328,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     const k = Math.min(width / cssW, height / cssH);
     const w = width / k, h = height / k;
     const lumT = lumTarget(w, h);
-    const chromeT = chrome && lens.z > 0.001 ? chromeTarget(width, height) : null;
+    const chromeT = chrome && lens.z > 0.001 ? chromeTarget(1, 1) : null;
     const out = new THREE.WebGLRenderTarget(width, height, { type: THREE.UnsignedByteType, depthBuffer: false });
     const buf = new Uint8Array(width * height * 4);
     try {
@@ -340,7 +371,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
       canvas.removeEventListener('webglcontextlost', lost);
       for (const m of meshes) m.geometry.dispose();
       for (const mat of lumMats.values()) mat.dispose();
-      chromeMat.dispose(); envRT.dispose(); composite.dispose(); quad.geometry.dispose();
+      chromeMat.dispose(); envRT.dispose(); composite.dispose(); dotsMat.dispose(); dotsRT.dispose(); quad.geometry.dispose();
       lumRT.dispose(); chromeRT?.dispose();
       renderer.dispose();
     },

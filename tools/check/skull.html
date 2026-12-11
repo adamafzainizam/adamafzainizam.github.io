@@ -56,7 +56,7 @@
         pulseGrows: pulsed > mid,
         chromeSolid: cover(chrome, 270, 345, 60, 60) > 0.9,
         chromeRed: red > 50,
-        lensOffSkipsChrome: callsOff <= 9,         // 8 meshes in one scene pass + the composite
+        lensOffSkipsChrome: callsOff <= 10,        // 8 meshes in one scene pass + the dot pass + the composite
         png: (await a.toImage()).type === 'image/png',
       };
     };
