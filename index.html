@@ -191,34 +191,69 @@
     @media (max-width: 40rem) { section { padding: 3.5rem 0; } }
     .section-head { display: grid; gap: 0.6rem; margin-bottom: 2.75rem; }
 
-    /* Work */
-    .feature { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: clamp(2rem, 4vw, 5rem); align-items: center; }
-    .feature-copy { display: grid; gap: 1.25rem; justify-items: start; }
-    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 2rem; margin: 0.5rem 0; padding: 1.25rem 0; border-block: 1px solid var(--line); width: 100%; }
+    /* Work: stacked by default (no script, or reduced motion). Swipe on phones, pinned rail on large screens. */
+    .rail { display: flex; flex-direction: column; gap: 2rem; }
+    .rail-strip { order: -1; }
+    .rail-strip ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); background: rgb(6 8 13 / 0.7); }
+    .rail-strip li + li { border-left: 1px solid var(--line); }
+    .rail-strip a { display: flex; align-items: center; gap: 0.6rem; min-height: 3rem; height: 100%; padding: 0.25rem 1rem; font-weight: 700; font-size: 0.9375rem; line-height: 1.2; text-decoration: none; text-transform: lowercase; color: var(--ink-2); box-shadow: inset 0 3px 0 transparent; transition: color 0.2s var(--ease), background-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+    .rail-strip a b { color: var(--accent); font-weight: 700; }
+    .rail-strip a:hover { color: var(--ink); }
+    .rail-strip a:focus-visible { outline-offset: -3px; }
+    .rail-strip a[aria-current="true"] { color: var(--ink); background-color: var(--denim-2); box-shadow: inset 0 3px 0 var(--accent); }
+    @media (max-width: 40rem) {
+      .rail-strip ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .rail-strip li:nth-child(odd) { border-left: 0; }
+      .rail-strip li:nth-child(n+3) { border-top: 1px solid var(--line); }
+    }
+    .rail-track { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5rem; }
+    .panel { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(2rem, 3vw, 4rem); align-items: center; min-width: 0; }
+    .panel-shot { display: block; min-width: 0; text-decoration: none; }
+    .panel .win-body img { aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; width: 100%; }
+    /* A wide promo frame: show all of it, on its own dark green, instead of cropping. */
+    #p-nimana .win-body { background: #13251e; }
+    #p-nimana .win-body img { aspect-ratio: 16 / 9; object-position: center; }
+    .panel-copy { display: grid; gap: 1.25rem; justify-items: start; align-content: center; min-width: 0; }
+    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 2rem; margin: 0; padding: 1.25rem 0; border-block: 1px solid var(--line); width: 100%; }
     .facts dt { color: var(--ink-2); font-size: 0.875rem; letter-spacing: 0.01em; }
     .facts dd { margin: 0; font: 700 1.875rem/1.1 var(--display); letter-spacing: -0.04em; }
     .links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; }
     .note { color: var(--ink-2); font-size: 0.875rem; letter-spacing: 0.01em; max-width: 52ch; }
-
-    .feature-flip { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); margin-top: 5rem; }
-    .feature-flip .feature-copy { order: -1; }
-    .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 4vw, 5rem); margin-top: 5rem; align-items: start; }
-    .pair article { display: grid; gap: 1.25rem; justify-items: start; align-content: start; }
-    .pair .win { width: 100%; }
-    .pair .shot { aspect-ratio: 3 / 2; object-fit: cover; object-position: top left; width: 100%; }
     .stack-line { font-family: var(--mono); font-size: 0.875rem; letter-spacing: 0.01em; color: var(--ink-2); line-height: 1.7; }
     @media (hover: hover) {
       .card .win-body img { filter: grayscale(0.55) contrast(1.05) brightness(0.9); transition: filter 0.5s var(--ease), transform 0.6s var(--ease); }
-      .card:hover .win-body img { filter: none; }
+      .card:hover .win-body img, .card:focus-within .win-body img { filter: none; }
     }
     .card .win-body::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 1px 1px, rgb(6 8 13 / 0.3) 0.7px, transparent 1.1px) 0 0 / 5px 5px; transition: opacity 0.5s var(--ease); }
     .card:hover .win-body::after { opacity: 0; }
     @media (max-width: 56rem) {
-      .feature, .pair { grid-template-columns: 1fr; gap: 2.5rem; }
-      .feature-flip { margin-top: 3.5rem; }
-      .feature-flip .feature-copy { order: 0; }
-      .pair { margin-top: 3.5rem; }
+      .panel { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-content: start; align-items: start; }
     }
+    @media (max-width: 56rem) and (prefers-reduced-motion: no-preference) {
+      .js .rail-strip { order: 0; }
+      .js .rail-track { display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+      .js .panel { flex: 0 0 88%; scroll-snap-align: start; }
+    }
+    /* Pinned: the section is exactly one screen under the header and the track slides sideways. */
+    html[data-rail="pinned"] { scroll-behavior: auto; }
+    [data-rail="pinned"] #work { height: calc(100svh - 4rem - 1px); padding: 1.5rem 0; scroll-margin-top: calc(4rem + 1px - 5rem); }
+    [data-rail="pinned"] #work > .wrap { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 1.25rem; }
+    [data-rail="pinned"] #work .section-head { margin: 0; gap: 0.35rem; }
+    [data-rail="pinned"] #work h2 { font-size: clamp(2rem, 3.4vw, 3rem); }
+    [data-rail="pinned"] .rail { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1.25rem; min-height: 0; }
+    [data-rail="pinned"] .rail-strip { order: 0; }
+    [data-rail="pinned"] .rail-view { overflow: clip; min-height: 0; }
+    [data-rail="pinned"] .rail-track { display: flex; gap: 1.5rem; height: 100%; }
+    [data-rail="pinned"] .panel { flex: 0 0 88%; height: 100%; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+    [data-rail="pinned"] .panel-shot { min-height: 0; height: 100%; }
+    [data-rail="pinned"] .panel .win { height: 100%; display: flex; flex-direction: column; }
+    [data-rail="pinned"] .panel .win-body { flex: 1; min-height: 0; }
+    [data-rail="pinned"] .panel .win-body img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
+    [data-rail="pinned"] #p-nimana .win-body img { object-fit: contain; }
+    [data-rail="pinned"] .panel-copy { gap: 0.9rem; min-height: 0; }
+    [data-rail="pinned"] .panel-copy .body { font-size: 0.9375rem; line-height: 1.55; }
+    [data-rail="pinned"] .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem 1rem; padding: 0.75rem 0; }
+    [data-rail="pinned"] .facts dd { font-size: 1.5rem; }
 
     /* Writing */
     .post { display: grid; gap: 0.75rem; max-width: none; padding: 1.75rem clamp(1.25rem, 3vw, 3rem); background-color: var(--denim); background-image: var(--denim-weave); border: 1px solid var(--line); }
@@ -321,94 +356,111 @@
     <section id="work">
       <div class="wrap">
         <div class="section-head reveal">
-            <p class="tag"><b>01</b> / work</p>
-            <h2 class="chrome">selected work</h2>
+          <p class="tag"><b>01</b> / work</p>
+          <h2 class="chrome">selected work</h2>
+        </div>
+
+        <div class="rail">
+          <div class="rail-view">
+            <div class="rail-track">
+              <article class="panel card" id="p-draftdrill">
+                <a class="panel-shot" href="https://draftdrill.vercel.app" aria-label="Open draftdrill, live site" tabindex="-1">
+                  <div class="win">
+                    <div class="win-bar"><i></i><i></i><i></i><span>draftdrill.app</span></div>
+                    <div class="win-body">
+                      <img src="/assets/site/draftdrill-exercise.png" width="1280" height="800" loading="lazy" alt="A draftdrill exercise: an L-shaped block given as three views, with an isometric grid to draw it on.">
+                    </div>
+                  </div>
+                </a>
+                <div class="panel-copy">
+                    <h3>draftdrill</h3>
+                    <p class="body">practise technical drawing and get marked. you draw on a snapping grid and it tells you exactly which line is wrong, or that your views are right but laid out in the wrong projection convention.</p>
+                    <dl class="facts">
+                      <div><dt>topics</dt><dd>5</dd></div>
+                      <div><dt>exercises</dt><dd>50</dd></div>
+                      <div><dt>languages</dt><dd>EN, BM</dd></div>
+                      <div><dt>tests</dt><dd>691</dd></div>
+                    </dl>
+                    <div class="links">
+                      <a class="btn btn-primary" href="https://draftdrill.vercel.app">open live site</a>
+                      <a class="link" href="https://github.com/adamafzainizam/draftdrill">how it works</a>
+                    </div>
+                    <p class="note">the source is private because it holds every exercise's answer. the linked repo explains the design with diagrams.</p>
+                </div>
+              </article>
+              <article class="panel card" id="p-nimana">
+                <a class="panel-shot" href="https://nimana.web.app" aria-label="Open the NiMana site" tabindex="-1">
+                  <div class="win">
+                    <div class="win-bar"><i></i><i></i><i></i><span>nimana.web.app</span></div>
+                    <div class="win-body">
+                      <img src="/assets/site/nimana.jpg" width="1920" height="1080" loading="lazy" alt="NiMana showing a shopper that a box of Milo is 0.3 km away and in stock, on an Android phone.">
+                    </div>
+                  </div>
+                </a>
+                <div class="panel-copy">
+                    <h3>NiMana</h3>
+                    <p class="body">find out which shops near you actually have it. shop owners keep their stock up to date, shoppers search it by distance, and no shop shows up until an admin has approved it. it's my final-year team project: i led the team and was lead developer.</p>
+                    <dl class="facts">
+                      <div><dt>roles</dt><dd>3</dd></div>
+                      <div><dt>clients</dt><dd>2</dd></div>
+                      <div><dt>rule checks</dt><dd>50</dd></div>
+                      <div><dt>test cases</dt><dd>116</dd></div>
+                    </dl>
+                    <div class="links">
+                      <a class="btn btn-primary" href="https://nimana.web.app">visit the site</a>
+                      <a class="link" href="https://github.com/adamafzainizam/NiMana">how it works</a>
+                    </div>
+                    <p class="note">android app in java on firebase, with a react web portal. the app isn't on google play and the source is private, so the linked repo explains it with diagrams and a promo video.</p>
+                </div>
+              </article>
+              <article class="panel card" id="p-campus">
+                <div class="panel-shot">
+                  <div class="win">
+                    <div class="win-bar"><i></i><i></i><i></i><span>campus_marketplace</span></div>
+                    <div class="win-body">
+                      <img src="/assets/site/campus-marketplace.png" width="1440" height="960" loading="lazy" alt="Campus Marketplace: a board of secondhand listings for sale, rent and service, in dark mode.">
+                    </div>
+                  </div>
+                </div>
+                <div class="panel-copy">
+                    <h3>Campus Marketplace</h3>
+                    <p class="body">a buy, sell and rent board for GMI students and staff. google sign-in locked to campus accounts, photo uploads, live messaging and a moderation queue. the case study covers the bugs that only showed up in production.</p>
+                    <p class="stack-line">Next.js 16, Prisma, Neon, Auth.js, Cloudflare R2, Ably</p>
+                    <div class="links">
+                      <a class="link" href="https://gmicmp.vercel.app">Live</a>
+                      <a class="link" href="https://github.com/adamafzainizam/campus-marketplace">Code</a>
+                      <a class="link" href="https://github.com/adamafzainizam/campus-marketplace/blob/main/docs/case-study.md">Case study</a>
+                    </div>
+                </div>
+              </article>
+              <article class="panel card" id="p-ohrin">
+                <div class="panel-shot">
+                  <div class="win">
+                    <div class="win-bar"><i></i><i></i><i></i><span>ohrin_eq</span></div>
+                    <div class="win-body">
+                      <img src="/assets/site/ohrin.png" width="1090" height="760" loading="lazy" alt="Ohrin's listening equaliser: a frequency curve with numbered bands and controls.">
+                    </div>
+                  </div>
+                </div>
+                <div class="panel-copy">
+                    <h3>Ohrin</h3>
+                    <p class="body">a local python and ml tool for guitarists and producers who learn by ear. loop and slow a passage, see what changes, and get cautious instrument, pulse and chord candidates. it ships with a model card that says what has and hasn't been measured.</p>
+                    <p class="stack-line">Python, PyTorch, FFmpeg</p>
+                    <div class="links">
+                      <a class="link" href="https://github.com/adamafzainizam/Ohrin">Code</a>
+                    </div>
+                </div>
+              </article>
+            </div>
           </div>
-
-        <article class="feature card reveal">
-          <a href="https://draftdrill.vercel.app" aria-label="Open draftdrill, live site" tabindex="-1">
-            <div class="win">
-              <div class="win-bar"><i></i><i></i><i></i><span>draftdrill.app</span></div>
-              <div class="win-body">
-                <img src="/assets/site/draftdrill-exercise.png" width="1280" height="800" loading="lazy" alt="A draftdrill exercise: an L-shaped block given as three views, with an isometric grid to draw it on.">
-              </div>
-            </div>
-          </a>
-          <div class="feature-copy">
-            <h3>draftdrill</h3>
-            <p class="body">practise technical drawing and get marked. you draw on a snapping grid and it tells you exactly which line is wrong, or that your views are right but laid out in the wrong projection convention.</p>
-            <dl class="facts">
-              <div><dt>topics</dt><dd>5</dd></div>
-              <div><dt>exercises</dt><dd>50</dd></div>
-              <div><dt>languages</dt><dd>EN, BM</dd></div>
-              <div><dt>tests</dt><dd>691</dd></div>
-            </dl>
-            <div class="links">
-              <a class="btn btn-primary" href="https://draftdrill.vercel.app">open live site</a>
-              <a class="link" href="https://github.com/adamafzainizam/draftdrill">how it works</a>
-            </div>
-            <p class="note">the source is private because it holds every exercise's answer. the linked repo explains the design with diagrams.</p>
-          </div>
-        </article>
-
-        <article class="feature feature-flip card reveal">
-          <a href="https://nimana.web.app" aria-label="Open the NiMana site" tabindex="-1">
-            <div class="win">
-              <div class="win-bar"><i></i><i></i><i></i><span>nimana.web.app</span></div>
-              <div class="win-body">
-                <img src="/assets/site/nimana.jpg" width="1920" height="1080" loading="lazy" alt="NiMana showing a shopper that a box of Milo is 0.3 km away and in stock, on an Android phone.">
-              </div>
-            </div>
-          </a>
-          <div class="feature-copy">
-            <h3>NiMana</h3>
-            <p class="body">find out which shops near you actually have it. shop owners keep their stock up to date, shoppers search it by distance, and no shop shows up until an admin has approved it. it's my final-year team project: i led the team and was lead developer.</p>
-            <dl class="facts">
-              <div><dt>roles</dt><dd>3</dd></div>
-              <div><dt>clients</dt><dd>2</dd></div>
-              <div><dt>rule checks</dt><dd>50</dd></div>
-              <div><dt>test cases</dt><dd>116</dd></div>
-            </dl>
-            <div class="links">
-              <a class="btn btn-primary" href="https://nimana.web.app">visit the site</a>
-              <a class="link" href="https://github.com/adamafzainizam/NiMana">how it works</a>
-            </div>
-            <p class="note">android app in java on firebase, with a react web portal. the app isn't on google play and the source is private, so the linked repo explains it with diagrams and a promo video.</p>
-          </div>
-        </article>
-
-        <div class="pair">
-          <article class="card reveal">
-            <div class="win">
-              <div class="win-bar"><i></i><i></i><i></i><span>campus_marketplace</span></div>
-              <div class="win-body">
-                <img class="shot" src="/assets/site/campus-marketplace.png" width="1440" height="960" loading="lazy" alt="Campus Marketplace: a board of secondhand listings for sale, rent and service, in dark mode.">
-              </div>
-            </div>
-            <h3>Campus Marketplace</h3>
-            <p class="body">a buy, sell and rent board for GMI students and staff. google sign-in locked to campus accounts, photo uploads, live messaging and a moderation queue. the case study covers the bugs that only showed up in production.</p>
-            <p class="stack-line">Next.js 16, Prisma, Neon, Auth.js, Cloudflare R2, Ably</p>
-            <div class="links">
-              <a class="link" href="https://gmicmp.vercel.app">Live</a>
-              <a class="link" href="https://github.com/adamafzainizam/campus-marketplace">Code</a>
-              <a class="link" href="https://github.com/adamafzainizam/campus-marketplace/blob/main/docs/case-study.md">Case study</a>
-            </div>
-          </article>
-
-          <article class="card reveal">
-            <div class="win">
-              <div class="win-bar"><i></i><i></i><i></i><span>ohrin_eq</span></div>
-              <div class="win-body">
-                <img class="shot" src="/assets/site/ohrin.png" width="1090" height="760" loading="lazy" alt="Ohrin's listening equaliser: a frequency curve with numbered bands and controls.">
-              </div>
-            </div>
-            <h3>Ohrin</h3>
-            <p class="body">a local python and ml tool for guitarists and producers who learn by ear. loop and slow a passage, see what changes, and get cautious instrument, pulse and chord candidates. it ships with a model card that says what has and hasn't been measured.</p>
-            <p class="stack-line">Python, PyTorch, FFmpeg</p>
-            <div class="links">
-              <a class="link" href="https://github.com/adamafzainizam/Ohrin">Code</a>
-            </div>
-          </article>
+          <nav class="rail-strip" aria-label="projects">
+            <ol>
+              <li><a href="#p-draftdrill" aria-current="true"><b>01</b> draftdrill</a></li>
+              <li><a href="#p-nimana"><b>02</b> NiMana</a></li>
+              <li><a href="#p-campus"><b>03</b> Campus Marketplace</a></li>
+              <li><a href="#p-ohrin"><b>04</b> Ohrin</a></li>
+            </ol>
+          </nav>
         </div>
       </div>
     </section>
@@ -557,5 +609,6 @@
     })();
   </script>
   <script type="module" src="/assets/js/hero.js"></script>
+  <script type="module" src="/assets/js/rail.js"></script>
 </body>
 </html>
