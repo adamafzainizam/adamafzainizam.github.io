@@ -193,10 +193,9 @@
 
     /* Work: stacked by default (no script, or reduced motion). Swipe on phones, pinned rail on large screens. */
     .rail { display: flex; flex-direction: column; gap: 2rem; }
-    .rail-strip { order: -1; }
     .rail-strip ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); background: rgb(6 8 13 / 0.7); }
     .rail-strip li + li { border-left: 1px solid var(--line); }
-    .rail-strip a { display: flex; align-items: center; gap: 0.6rem; min-height: 3rem; height: 100%; padding: 0.25rem 1rem; font-weight: 700; font-size: 0.9375rem; line-height: 1.2; text-decoration: none; text-transform: lowercase; color: var(--ink-2); box-shadow: inset 0 3px 0 transparent; transition: color 0.2s var(--ease), background-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+    .rail-strip a { display: flex; align-items: center; gap: 0.6rem; min-height: 3rem; height: 100%; padding: 0.25rem 1rem; font-weight: 700; font-size: 0.9375rem; line-height: 1.2; text-decoration: none; color: var(--ink-2); box-shadow: inset 0 3px 0 transparent; transition: color 0.2s var(--ease), background-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
     .rail-strip a b { color: var(--accent); font-weight: 700; }
     .rail-strip a:hover { color: var(--ink); }
     .rail-strip a:focus-visible { outline-offset: -3px; }
@@ -230,7 +229,7 @@
       .panel { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-content: start; align-items: start; }
     }
     @media (max-width: 56rem) and (prefers-reduced-motion: no-preference) {
-      .js .rail-strip { order: 0; }
+      .js .rail-strip { order: 1; }
       .js .rail-track { display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
       .js .panel { flex: 0 0 88%; scroll-snap-align: start; }
     }
@@ -241,11 +240,12 @@
     [data-rail="pinned"] #work .section-head { margin: 0; gap: 0.35rem; }
     [data-rail="pinned"] #work h2 { font-size: clamp(2rem, 3.4vw, 3rem); }
     [data-rail="pinned"] .rail { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1.25rem; min-height: 0; }
-    [data-rail="pinned"] .rail-strip { order: 0; }
+    [data-rail="pinned"] .rail-strip { order: 1; }
     [data-rail="pinned"] .rail-view { overflow: clip; min-height: 0; }
     [data-rail="pinned"] .rail-track { display: flex; gap: 1.5rem; height: 100%; }
     [data-rail="pinned"] .panel { flex: 0 0 88%; height: 100%; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
-    [data-rail="pinned"] .panel-shot { min-height: 0; height: 100%; }
+    /* Capped by width so tall windows don't crop the screenshots into slivers. */
+    [data-rail="pinned"] .panel-shot { min-height: 0; height: min(100%, 46vw, 52rem); align-self: center; }
     [data-rail="pinned"] .panel .win { height: 100%; display: flex; flex-direction: column; }
     [data-rail="pinned"] .panel .win-body { flex: 1; min-height: 0; }
     [data-rail="pinned"] .panel .win-body img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
@@ -361,6 +361,14 @@
         </div>
 
         <div class="rail">
+          <nav class="rail-strip" aria-label="projects">
+            <ol>
+              <li><a href="#p-draftdrill" aria-current="true"><b>01</b> draftdrill</a></li>
+              <li><a href="#p-nimana"><b>02</b> NiMana</a></li>
+              <li><a href="#p-campus"><b>03</b> Campus Marketplace</a></li>
+              <li><a href="#p-ohrin"><b>04</b> Ohrin</a></li>
+            </ol>
+          </nav>
           <div class="rail-view">
             <div class="rail-track">
               <article class="panel card" id="p-draftdrill">
@@ -453,14 +461,6 @@
               </article>
             </div>
           </div>
-          <nav class="rail-strip" aria-label="projects">
-            <ol>
-              <li><a href="#p-draftdrill" aria-current="true"><b>01</b> draftdrill</a></li>
-              <li><a href="#p-nimana"><b>02</b> NiMana</a></li>
-              <li><a href="#p-campus"><b>03</b> Campus Marketplace</a></li>
-              <li><a href="#p-ohrin"><b>04</b> Ohrin</a></li>
-            </ol>
-          </nav>
         </div>
       </div>
     </section>

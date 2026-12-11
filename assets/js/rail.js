@@ -13,14 +13,25 @@ const panels = PANELS.map((id) => document.getElementById(id));
 const links = [...section.querySelectorAll('.rail-strip a')];
 const last = PANELS.length - 1;
 
-const PIN_QUERY = '(min-width: 56.01rem) and (min-height: 44rem) and (prefers-reduced-motion: no-preference)';
+// Wide screens have room for the text in less height, so common 1366x768 laptops still get the rail.
+const PIN_QUERY = '(min-width: 80rem) and (min-height: 40rem) and (prefers-reduced-motion: no-preference), '
+  + '(min-width: 56.01rem) and (min-height: 46rem) and (prefers-reduced-motion: no-preference)';
 const pinQuery = matchMedia(PIN_QUERY);
 const swipeQuery = matchMedia('(max-width: 56rem) and (prefers-reduced-motion: no-preference)');
 
 let st = null; // the ScrollTrigger, only while pinned
+let current = 0;
 
 function setCurrent(i) {
+  current = i;
   links.forEach((a, n) => (n === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+}
+
+// A snap still running would override a jump. getTween(true) gives 0 once a snap has finished,
+// and `0?.kill()` throws (?. only skips null and undefined), so test it plainly.
+function stopSnap() {
+  const snap = st && st.getTween(true);
+  if (snap) snap.kill();
 }
 
 function fallbackMode() {
@@ -33,11 +44,13 @@ export function jumpTo(target, { instant = false } = {}) {
   if (i < 0 || i > last) return;
   const behavior = instant || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
   if (st) {
+    stopSnap();
     scrollTo({ top: st.start + (i / last) * (st.end - st.start), behavior });
   } else if (root.dataset.rail === 'swipe') {
+    // The strip sits under tall panels, so bring the top of the panel back on screen too.
+    const top = view.getBoundingClientRect().top;
+    if (top < header.offsetHeight || top > innerHeight * 0.6) view.scrollIntoView({ behavior: 'instant', block: 'start' });
     track.scrollTo({ left: panels[i].offsetLeft - panels[0].offsetLeft, behavior });
-    const r = section.querySelector('.rail').getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) section.scrollIntoView({ behavior });
   } else {
     panels[i].scrollIntoView({ behavior, block: 'start' });
   }
@@ -63,6 +76,7 @@ document.addEventListener('click', (e) => {
   if (!a || !st) return;
   e.preventDefault();
   history.pushState(null, '', '#work');
+  stopSnap();
   scrollTo({ top: st.start, behavior: 'smooth' });
 });
 
@@ -122,12 +136,17 @@ async function startPinning() {
         end: () => `+=${distance()}`,
         invalidateOnRefresh: true,
         // No inertia: a jump (strip click, Tab) must not be read as a flick and carried onward.
-        snap: { snapTo: 1 / last, inertia: false, directional: false, duration: { min: 0.2, max: 0.5 }, delay: 0.1, ease: 'power1.inOut' },
+        // Directional (the default): even one wheel notch moves on, it never drags you back.
+        snap: { snapTo: 1 / last, inertia: false, duration: { min: 0.2, max: 0.5 }, delay: 0.15, ease: 'power1.inOut' },
         onUpdate: (self) => setCurrent(Math.round(self.progress * last)),
       },
     });
     st = tween.scrollTrigger;
-    return () => { st = null; track.removeAttribute('style'); fallbackMode(); };
+    return () => {
+      st = null;
+      track.removeAttribute('style');
+      fallbackMode();
+    };
   });
 
   // The pin adds height above #writing and below, so a deep link has to be re-aimed once.
@@ -145,6 +164,24 @@ async function startPinning() {
 }
 
 fallbackMode();
-pinQuery.addEventListener('change', startPinning);
+// Resizing or rotating across the pin breakpoint adds or removes the pin's scroll length, which
+// would drop the reader somewhere else. Read the place first (this listener is registered before
+// GSAP's, so before the pin is torn down), then restore it once the new mode has laid out.
+pinQuery.addEventListener('change', () => {
+  const i = current;
+  const r = view.getBoundingClientRect();
+  const railOnScreen = r.bottom > header.offsetHeight && r.top < innerHeight;
+  // Otherwise keep whichever section sits under the header at the same offset.
+  const line = header.offsetHeight + 1;
+  const anchor = [...document.querySelectorAll('main > section, footer')]
+    .find((s) => s !== section && s.getBoundingClientRect().bottom > line);
+  const offset = anchor && anchor.getBoundingClientRect().top;
+  if (pinQuery.matches) startPinning();
+  setTimeout(() => {
+    if (pinQuery.matches && !st) return; // GSAP still loading: its own load step aims at the hash
+    if (railOnScreen) jumpTo(i, { instant: true });
+    else if (anchor) scrollBy({ top: anchor.getBoundingClientRect().top - offset, behavior: 'instant' });
+  }, 250);
+});
 swipeQuery.addEventListener('change', () => { if (!st) fallbackMode(); });
 startPinning();
