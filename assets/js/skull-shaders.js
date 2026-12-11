@@ -1,0 +1,150 @@
+// GLSL for the skull renderer (assets/js/skull.js).
+// Pass 1 (LUM_*): the skull lit in greyscale into a small offscreen target. r = light, a = coverage.
+// Pass 2 (chrome): a stock MeshStandardMaterial, rendered only inside the lens box.
+// Pass 3 (COMPOSITE_*): full-screen. Turns pass 1 into 2x4 braille cells and blends pass 2 in under the lens.
+
+export const LUM_VERTEX = /* glsl */ `
+  varying vec3 vNormal;
+  varying vec3 vViewPos;
+  #ifdef HAS_AO
+    varying float vAo;
+  #endif
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vViewPos = mv.xyz;
+    vNormal = normalMatrix * normal;
+    #ifdef HAS_AO
+      vAo = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+    #endif
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+// Light directions are in view space (camera looks down -Z), so the light stays put while the head turns.
+export const LUM_FRAGMENT = /* glsl */ `
+  uniform vec3 uKeyDir;
+  uniform vec3 uFillDir;
+  uniform float uBoost;     // enamel reads brighter than bone, so the fangs pop
+  uniform float uAoRef;     // AO value treated as unoccluded
+  uniform float uDepthNear; // view-space depth range for the back-fade
+  uniform float uDepthFar;
+  varying vec3 vNormal;
+  varying vec3 vViewPos;
+  #ifdef HAS_AO
+    varying float vAo;
+  #endif
+  void main() {
+    vec3 n = normalize(vNormal);
+    if (!gl_FrontFacing) n = -n;
+    vec3 v = normalize(-vViewPos);
+    float key = max(dot(n, uKeyDir), 0.0);
+    float fill = max(dot(n, uFillDir), 0.0);
+    float spec = pow(max(dot(n, normalize(uKeyDir + v)), 0.0), 28.0);
+    float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    float ao = 1.0;
+    #ifdef HAS_AO
+      ao = clamp(vAo / uAoRef, 0.0, 1.0);
+      ao = ao * ao;
+    #endif
+    float depth = clamp((-vViewPos.z - uDepthNear) / (uDepthFar - uDepthNear), 0.0, 1.0);
+    float l = (0.02 + pow(key, 1.4) * 0.95 + fill * 0.12 + rim * 0.4) * ao + spec * 0.6 * ao;
+    l *= uBoost * mix(1.0, 0.55, depth);
+    gl_FragColor = vec4(l, 0.0, 0.0, 1.0);
+  }
+`;
+
+export const COMPOSITE_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+// All lengths in CSS px with the origin at the canvas top-left, like the API.
+export const COMPOSITE_FRAGMENT = /* glsl */ `
+  uniform sampler2D tLum;
+  uniform sampler2D tChrome;
+  uniform vec2 uSize;        // layout size, CSS px
+  uniform float uScale;      // device px per CSS px
+  uniform vec2 uCell;        // braille cell, CSS px (8 x 14)
+  uniform float uPitch;      // dot pitch inside a cell, CSS px
+  uniform float uDotMin;     // dot radius at the threshold, CSS px
+  uniform float uDotMax;     // dot radius at full light, CSS px
+  uniform float uThreshLo;   // light below which no dot is drawn
+  uniform float uThreshHi;   // light at which every dot of a cell is on
+  uniform float uGain;       // light multiplier before the ramp
+  uniform vec3 uDotLo;       // dim dot colour (sRGB, the page field's rgb(157 182 230))
+  uniform vec3 uDotHi;       // bright dot colour (sRGB, near white)
+  uniform float uPulse;      // 0..1, already decayed
+  uniform vec3 uLens;        // x, y (CSS px), strength 0..1
+  uniform float uLensRadius; // CSS px
+  uniform float uLensSoft;   // soft edge, CSS px
+  uniform float uRing;       // brightness of the braille ring around the lens
+  uniform float uPremultiply;
+  varying vec2 vUv;
+
+  // Ordered-dither rank of each of the 8 dots in a cell, so a cell fills in like a braille glyph as light rises.
+  float rank(float ix, float iy) {
+    int i = int(iy) * 2 + int(ix);
+    if (i == 0) return 0.0; if (i == 1) return 5.0;
+    if (i == 2) return 3.0; if (i == 3) return 6.0;
+    if (i == 4) return 7.0; if (i == 5) return 2.0;
+    if (i == 6) return 4.0; return 1.0;
+  }
+
+  vec3 aces(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  }
+
+  void main() {
+    vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uSize;         // CSS px, top-left origin
+    vec2 cell = floor(p / uCell);
+    vec2 local = p - cell * uCell;
+    vec2 o = (uCell - uPitch * vec2(1.0, 3.0)) * 0.5;   // first dot centre inside the cell
+    float ix = clamp(floor((local.x - o.x) / uPitch + 0.5), 0.0, 1.0);
+    float iy = clamp(floor((local.y - o.y) / uPitch + 0.5), 0.0, 3.0);
+    vec2 c = cell * uCell + o + vec2(ix, iy) * uPitch;  // this dot's centre
+    c = (floor(c * uScale) + 0.5) / uScale;              // snapped to a device pixel so every dot has the same shape
+
+    vec2 cuv = vec2(c.x / uSize.x, 1.0 - c.y / uSize.y);
+    vec4 s = texture2D(tLum, cuv);
+    float light = s.r * s.a * uGain * (1.0 + uPulse * 0.35) + uPulse * 0.04 * s.a;
+
+    float t = (rank(ix, iy) + 0.5) / 8.0;
+    float on = step(mix(uThreshLo, uThreshHi, t), light);
+    float k = clamp((light - uThreshLo) / (1.0 - uThreshLo), 0.0, 1.0);
+    float r = mix(uDotMin, uDotMax, sqrt(k)) * (1.0 + uPulse * 0.25);
+    float bright = mix(0.55, 1.0, k) * (1.0 + uPulse * 0.25);
+
+    // Lens reticle: a ring of dots just outside the lens edge.
+    float strength = uLens.z;
+    float R = uLensRadius * (0.55 + 0.45 * strength);
+    float dc = distance(c, uLens.xy);
+    float ring = strength * uRing * (1.0 - smoothstep(0.0, uPitch * 0.9, abs(dc - R - uPitch)));
+    if (ring > 0.01) {
+      if (on < 0.5) { r = uDotMin; bright = 0.0; k = 0.0; }
+      on = 1.0;
+      bright = max(bright, ring);
+      k = max(k, ring * 0.6);
+    }
+
+    float aa = 0.7 / uScale;
+    float dotA = on * (1.0 - smoothstep(r - aa, r + aa, distance(p, c)));
+    vec3 dotCol = mix(uDotLo, uDotHi, smoothstep(0.15, 1.0, k)) * min(bright, 1.0);
+    float a = dotA * clamp(bright, 0.0, 1.0);
+    vec3 col = dotCol * dotA;                            // premultiplied
+
+    if (strength > 0.001) {
+      float m = (1.0 - smoothstep(R - uLensSoft, R, distance(p, uLens.xy))) * smoothstep(0.0, 0.35, strength);
+      vec4 ch = texture2D(tChrome, vUv);                 // linear HDR, premultiplied by coverage
+      vec3 chrome = pow(aces(ch.rgb / max(ch.a, 0.001) * 1.1), vec3(1.0 / 2.2));
+      float ca = ch.a * m;
+      col = col * (1.0 - ca) + chrome * ca;
+      a = a * (1.0 - ca) + ca;
+    }
+
+    if (uPremultiply > 0.5) gl_FragColor = vec4(col, a);
+    else gl_FragColor = vec4(a > 0.0 ? col / a : vec3(0.0), a);
+  }
+`;
