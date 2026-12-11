@@ -30,7 +30,7 @@ export const SKULL_TUNING = {
   chromeRoughness: 0.14,
   pulseHalfLife: 120,     // ms
   fov: 24,
-  fill: 0.9,              // bounding sphere diameter / min(canvas width, height)
+  fill: 1.18,             // bounding sphere diameter / min(canvas width, height)
   jawRest: 0.14,
 };
 
