@@ -16,6 +16,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2306080d'/%3E%3Cpath d='M16 3l4 13-4 13-4-13z' fill='%23dfe7f5'/%3E%3Cpath d='M3 16l13-3 13 3-13 3z' fill='%23ff3d5a'/%3E%3C/svg%3E">
   <script>document.documentElement.classList.add("js");</script>
+  <script type="importmap">{"imports": {"three": "/assets/vendor/three/three.module.js", "three/addons/": "/assets/vendor/three/addons/"}}</script>
   <style>
     /* Type: Helvetica everywhere (Helvetica Neue, then Arial or a metric match where Helvetica is not installed). */
 
@@ -126,14 +127,13 @@
     .win-bar span { margin-left: auto; margin-right: auto; }
     .win-body { position: relative; background-color: var(--denim); background-image: var(--denim-weave); }
     .win-body img { width: 100%; }
-    .win-body canvas.px { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
     figure { margin: 0; }
     figcaption { margin-top: 0.75rem; color: var(--ink-2); font-size: 0.875rem; letter-spacing: 0.01em; max-width: 56ch; }
 
     /* Hero */
     .hero { padding: 3rem 0 4rem; position: relative; }
     .hero-status { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-bottom: 1.25rem; }
-    h1.name { font-family: var(--display); font-weight: 700; font-size: clamp(3rem, 10.5vw, 11rem); line-height: 0.88; letter-spacing: -0.065em; text-transform: lowercase; padding-bottom: 0.08em; }
+    h1.name { font-family: var(--display); font-weight: 700; font-size: clamp(3rem, 19.5cqi, 11rem); line-height: 0.88; letter-spacing: -0.065em; text-transform: lowercase; padding-bottom: 0.08em; }
     .hero .wrap { position: relative; }
     /* Cybersigilism pieces: line-art PNGs used as masks over the chrome gradient. */
     .sig { pointer-events: none; background: linear-gradient(180deg, #ffffff, #c4d0e8 55%, #f4f7fd); filter: drop-shadow(0 0 5px rgb(157 182 230 / 0.35)); -webkit-mask: var(--src) center / contain no-repeat; mask: var(--src) center / contain no-repeat; }
@@ -144,8 +144,6 @@
     .sig-s2r { --src: url("/assets/site/sig-s2b-rh.png"); aspect-ratio: 900 / 314; }
     /* Sigils sit in grid cells of their own, so nothing ever covers them. */
     .sig { position: static; flex: none; height: var(--h, 14rem); max-height: 100%; }
-    .hero-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
-    .sig-hero { width: min(84%, 46rem); height: auto; justify-self: center; align-self: center; }
     .head-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem; align-items: end; margin-bottom: 2.75rem; }
     .head-row .section-head { margin-bottom: 0; }
     .split { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(2rem, 5vw, 6rem); align-items: start; }
@@ -158,16 +156,24 @@
     @media (max-width: 56rem) {
       .head-row, .split, .contact-grid, .about { grid-template-columns: minmax(0, 1fr); }
       .sig:not(.sig-hero) { --h: 9rem !important; justify-self: start; }
-      .hero-top { grid-template-columns: minmax(0, 1fr); }
-      .sig-hero { width: min(100%, 22rem); --h: auto; justify-self: start; margin-top: 1.5rem; }
     }
-    .hero-grid { margin-top: 2rem; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(2rem, 4vw, 5rem); align-items: start; }
-    .hero-copy { display: grid; gap: 1.75rem; justify-items: start; }
+    /* Copy and sigil stack on the left; the skull stage owns the whole right column. */
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-areas: "copy stage" "sig stage"; grid-template-rows: auto 1fr; gap: 2rem clamp(2rem, 4vw, 5rem); }
+    .hero-copy { grid-area: copy; display: grid; gap: 1.75rem; justify-items: start; align-content: start; container-type: inline-size; }
+    .hero-copy .hero-status { margin: 0; }
+    .sig-hero { grid-area: sig; height: auto; width: min(100%, 46rem); align-self: end; justify-self: start; }
+    .skull-stage { grid-area: stage; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.75rem; height: clamp(32rem, calc(100svh - 7rem), 60rem); min-width: 0; touch-action: pan-y; }
+    .skull-view { position: relative; min-height: 0; }
+    .skull-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    .skull-credit { justify-self: end; max-width: 44ch; text-align: right; text-transform: none; font-weight: 400; font-size: 0.75rem; letter-spacing: 0.01em; line-height: 1.5; }
     .lede { font-size: clamp(1.25rem, 1.7vw, 1.75rem); line-height: 1.45; color: var(--ink); max-width: 30ch; }
     .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
     @media (max-width: 56rem) {
       .hero { padding: 2rem 0 3rem; }
-      .hero-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+      .hero-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "stage" "sig"; grid-template-rows: auto; }
+      .skull-stage { height: auto; grid-template-rows: auto auto; }
+      .skull-view { aspect-ratio: 4 / 5; }
+      .sig-hero { width: min(100%, 22rem); }
     }
 
     /* Ticker */
@@ -239,7 +245,7 @@
 
     /* Motion */
     @media (prefers-reduced-motion: no-preference) {
-      .hero-status, h1.name, .hero-copy > *, .hero figure { opacity: 0; transform: translateY(14px); animation: rise 0.8s var(--ease) forwards; animation-delay: calc(var(--i, 0) * 90ms + 80ms); }
+      .hero-copy > *, .skull-stage { opacity: 0; transform: translateY(14px); animation: rise 0.8s var(--ease) forwards; animation-delay: calc(var(--i, 0) * 90ms + 80ms); }
       @keyframes rise { to { opacity: 1; transform: none; } }
       .js .reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.7s var(--ease), transform 0.7s var(--ease); }
       .js .reveal.in { opacity: 1; transform: none; }
@@ -280,28 +286,23 @@
   <main id="top">
     <div class="hero">
       <div class="wrap">
-        <p class="hero-status tag" style="--i:0"><span>malaysia</span><span>gmt+8 <b id="clock">now</b></span><span>final-year diploma</span></p>
-        <div class="hero-top">
-          <h1 class="name chrome" style="--i:1">adam<br>afzainizam</h1>
-          <div class="sig sig-s3bh sig-hero" aria-hidden="true" style="--i:2"></div>
-        </div>
         <div class="hero-grid">
           <div class="hero-copy">
-            <p class="lede" style="--i:3">i build web apps with real logins, databases and live chat, then write down what broke.</p>
-            <div class="hero-actions" style="--i:4">
+            <p class="hero-status tag" style="--i:0"><span>malaysia</span><span>gmt+8 <b id="clock">now</b></span><span>final-year diploma</span></p>
+            <h1 class="name chrome" style="--i:1">adam<br>afzainizam</h1>
+            <p class="lede" style="--i:2">i build web apps with real logins, databases and live chat, then write down what broke.</p>
+            <div class="hero-actions" style="--i:3">
               <a class="btn btn-primary" href="#work">see my work</a>
               <a class="btn btn-quiet" href="#contact">get in touch</a>
             </div>
           </div>
-          <figure style="--i:5" data-pixel>
-            <div class="win">
-              <div class="win-bar"><i></i><i></i><i></i><span>draftdrill_marking.png</span></div>
-              <div class="win-body">
-                <img src="/assets/site/draftdrill.png" width="1280" height="720" alt="draftdrill telling a student that their drawing's views are placed in third-angle projection when the exercise asks for first-angle.">
-              </div>
+          <div class="skull-stage" id="skull-stage" style="--i:5">
+            <div class="skull-view" role="img" aria-label="a skull drawn in braille dots, with vampire fangs and an angry brow">
+              <img class="skull-still" src="/assets/site/skull-still.png" width="960" height="1200" alt="" decoding="async">
             </div>
-            <figcaption>draftdrill marking a technical drawing and naming the mistake.</figcaption>
-          </figure>
+            <p class="skull-credit tag">Skull and mandible adapted from "Visible Human Male Skull" (<a href="https://3d.nih.gov/entries/3DPX-012260">NIH 3D, 3DPX-012260</a>), from the NLM Visible Human Project, licensed CC BY. Modified.</p>
+          </div>
+          <div class="sig sig-s3bh sig-hero" aria-hidden="true"></div>
         </div>
       </div>
     </div>
@@ -549,35 +550,6 @@
       }
       if (clock) { tick(); setInterval(tick, 30000); }
 
-      /* Hero screenshot resolves from big pixels to sharp. */
-      var fig = document.querySelector("[data-pixel]");
-      if (!fig || reduce) return;
-      var img = fig.querySelector("img"), body = fig.querySelector(".win-body");
-      function run() {
-        var w = img.naturalWidth, h = img.naturalHeight;
-        if (!w) return;
-        var c = document.createElement("canvas");
-        c.width = w; c.height = h; c.className = "px"; c.setAttribute("aria-hidden", "true");
-        body.appendChild(c);
-        var ctx = c.getContext("2d"), tmp = document.createElement("canvas"), tctx = tmp.getContext("2d");
-        var t0 = performance.now(), dur = 1500, last = 0;
-        function frame(now) {
-          var p = Math.min(1, (now - t0) / dur);
-          if (p >= 1) { c.remove(); return; }
-          var size = Math.max(1, Math.round(40 * Math.pow(1 - p, 3)));
-          if (size !== last) {
-            last = size;
-            tmp.width = Math.max(1, Math.ceil(w / size)); tmp.height = Math.max(1, Math.ceil(h / size));
-            tctx.drawImage(img, 0, 0, tmp.width, tmp.height);
-            ctx.imageSmoothingEnabled = false;
-            ctx.clearRect(0, 0, w, h);
-            ctx.drawImage(tmp, 0, 0, tmp.width, tmp.height, 0, 0, tmp.width * size, tmp.height * size);
-          }
-          requestAnimationFrame(frame);
-        }
-        requestAnimationFrame(frame);
-      }
-      if (img.complete) run(); else img.addEventListener("load", run);
     })();
   </script>
 </body>
