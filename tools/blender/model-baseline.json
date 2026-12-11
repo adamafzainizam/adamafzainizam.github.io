@@ -1,0 +1,11 @@
+{
+  "canineLenUpper": 6.63,
+  "canineLenLower": 8.0,
+  "brow": null,
+  "method": {
+    "canineLen": "visible crown height (mm) at the canine site of each arch shell: rays toward the arch centre along the radial line at 27 deg (upper) / 21 deg (lower) from straight ahead, every 0.25 mm in height; the span where the teeth shell is hit before the bone; mean of left and right.",
+    "fangLen": "local bbox extent along three.js Y (includes the 0.9 mm root inside the gum)",
+    "brow": "see brow_points() in site_skull.py and browPoints() in glb-contract.mjs"
+  },
+  "overlapsAtRest": {}
+}
