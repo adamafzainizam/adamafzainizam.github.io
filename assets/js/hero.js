@@ -6,9 +6,9 @@ const stage = document.getElementById('skull-stage');
 const view = stage && stage.querySelector('.skull-view');
 const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
 
-const BASE_YAW = -0.45;
-const REST_YAW = -0.55;   // reduced-motion pose
-const REST_PITCH = -0.06;
+const BASE_YAW = -0.3;
+const REST_YAW = -0.3;    // reduced-motion pose
+const REST_PITCH = 0.08;  // chin slightly down: the brow overhangs the sockets
 const IDLE_AFTER = 2500;
 const STIFFNESS = 70;
 const DAMPING = 10;

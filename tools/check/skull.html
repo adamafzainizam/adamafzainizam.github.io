@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>skull harness</title>
+  <link rel="icon" href="data:,">
   <script type="importmap">{"imports": {"three": "/assets/vendor/three/three.module.js", "three/addons/": "/assets/vendor/three/addons/"}}</script>
   <style>
     html, body { margin: 0; background: #06080d; color: #9aa5ba; font: 12px/1.4 Helvetica, Arial, sans-serif; }
@@ -16,7 +17,7 @@
   <canvas id="c"></canvas>
   <div id="log"></div>
   <script type="module">
-    import { mountSkull } from '/assets/js/skull.js';
+    import { mountSkull, SKULL_TUNING } from '/assets/js/skull.js';
     const q = new URLSearchParams(location.search);
     const canvas = document.getElementById('c');
     const log = document.getElementById('log');
@@ -49,7 +50,7 @@
       a.setLens(0, 0, 0); a.renderer.info.reset(); a.render(); const callsOff = a.renderer.info.render.calls;
       return {
         names: a.jaw.name === 'Mandible' && ['upperL','upperR','lowerL','lowerR'].every(k => a.fangs[k]?.name?.startsWith('Fang_')),
-        jawRest: Math.abs(a.jaw.rotation.x - 0.14) < 1e-6,
+        jawRest: Math.abs(a.jaw.rotation.x - SKULL_TUNING.jawRest) < 1e-6, // 0.24 since the fang readability pass (plan said 0.14)
         dotted: mid > 0.12 && mid < 0.6,
         transparentBg: corner === 0,
         pulseGrows: pulsed > mid,

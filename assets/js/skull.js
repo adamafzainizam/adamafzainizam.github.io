@@ -18,7 +18,13 @@ export const SKULL_TUNING = {
   dotMax: 1.1,            // dot radius at full light
   threshLo: 0.07,         // light below which a cell is empty
   threshHi: 0.46,         // light at which all 8 dots of a cell are on
-  gain: 1.0,
+  gain: 1.2,
+  gamma: 1.35,            // tone curve on the light, > 1 = more contrast
+  ao: 0.85,               // depth-difference occlusion (sockets, mouth gap)
+  edge: 0.045,            // depth step that draws an outline (fraction of the head's diameter)
+  rimLight: 0.55,         // light on the near side of an edge
+  fangLight: 1.0,         // fangs never drop below this
+  teeth: 0.55,            // ordinary teeth are dimmed so the fangs stand out
   dotLo: [157, 182, 230], // the page field's dot colour
   dotHi: [244, 247, 255], // near white
   lumScale: 0.5,          // offscreen light target size relative to CSS size
@@ -31,10 +37,11 @@ export const SKULL_TUNING = {
   pulseHalfLife: 120,     // ms
   fov: 24,
   fill: 1.18,             // bounding sphere diameter / min(canvas width, height)
-  jawRest: 0.14,
+  jawRest: 0.24,
 };
 
 const T = SKULL_TUNING;
+const LUM_CLEAR = new THREE.Color().setRGB(0, 0, 2, THREE.LinearSRGBColorSpace);
 const srgb = rgb => new THREE.Vector3(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
 
 export async function mountSkull(canvas, { modelUrl = '/assets/models/skull.glb', onContextLost } = {}) {
@@ -103,18 +110,18 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
 
   // Materials.
   const lumUniforms = {
-    uKeyDir: { value: new THREE.Vector3(-0.45, 0.5, 0.74).normalize() },
+    uKeyDir: { value: new THREE.Vector3(-0.32, 0.6, 0.73).normalize() },
     uFillDir: { value: new THREE.Vector3(0.75, -0.35, 0.3).normalize() },
     uAoRef: { value: aoRef },
     uDepthNear: { value: 0 },
     uDepthFar: { value: 1 },
   };
   const lumMats = new Map();
-  const lumFor = (hasAo, boost) => {
-    const key = `${hasAo}|${boost}`;
+  const lumFor = (hasAo, boost, part) => {
+    const key = `${hasAo}|${boost}|${part}`;
     if (!lumMats.has(key)) {
       lumMats.set(key, new THREE.ShaderMaterial({
-        uniforms: { ...lumUniforms, uBoost: { value: boost } },
+        uniforms: { ...lumUniforms, uBoost: { value: boost }, uPart: { value: part } },
         vertexShader: LUM_VERTEX,
         fragmentShader: LUM_FRAGMENT,
         defines: hasAo ? { HAS_AO: '' } : {},
@@ -128,7 +135,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   for (const m of meshes) {
     originals.push(m.material);
     const isFang = m.name.startsWith('Fang_'), isTeeth = m.name.startsWith('Teeth_');
-    m.material = lumFor(!!m.geometry.attributes.color, isFang ? 1.7 : isTeeth ? 1.35 : 1.0);
+    m.material = lumFor(!!m.geometry.attributes.color, isFang ? 1.5 : isTeeth ? 1.2 : 1.0, isFang ? 1 : isTeeth ? 0.5 : 0);
     m.frustumCulled = false;
   }
   for (const mat of originals) mat.dispose();
@@ -167,6 +174,12 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
       uLensSoft: { value: T.lensSoft },
       uRing: { value: T.ring },
       uPremultiply: { value: 1 },
+      uGamma: { value: T.gamma },
+      uAo: { value: T.ao },
+      uEdge: { value: T.edge },
+      uRimLight: { value: T.rimLight },
+      uFangLight: { value: T.fangLight },
+      uTeeth: { value: T.teeth },
     },
     vertexShader: COMPOSITE_VERTEX,
     fragmentShader: COMPOSITE_FRAGMENT,
@@ -220,7 +233,9 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     const g = small ? T.smallScale : 1;
 
     renderer.setRenderTarget(lumT);
+    renderer.setClearColor(LUM_CLEAR, 0); // background depth = 2, beyond any skull surface
     renderer.clear();
+    renderer.setClearColor(0x000000, 0);
     renderer.render(scene, camera);
 
     const chromeOn = lensV.z > 0.001 && chromeT;

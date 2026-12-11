@@ -1,5 +1,7 @@
 // GLSL for the skull renderer (assets/js/skull.js).
-// Pass 1 (LUM_*): the skull lit in greyscale into a small offscreen target. r = light, a = coverage.
+// Pass 1 (LUM_*): the skull lit in greyscale into a small offscreen target.
+//   r = light, g = part (0 bone, 0.5 teeth, 1 fang), b = depth across the head's bounding sphere (0 near .. 1 far,
+//   background cleared to 2), a = coverage.
 // Pass 2 (chrome): a stock MeshStandardMaterial, rendered only inside the lens box.
 // Pass 3 (COMPOSITE_*): full-screen. Turns pass 1 into 2x4 braille cells and blends pass 2 in under the lens.
 
@@ -24,7 +26,8 @@ export const LUM_VERTEX = /* glsl */ `
 export const LUM_FRAGMENT = /* glsl */ `
   uniform vec3 uKeyDir;
   uniform vec3 uFillDir;
-  uniform float uBoost;     // enamel reads brighter than bone, so the fangs pop
+  uniform float uBoost;     // per part light multiplier
+  uniform float uPart;      // 0 bone, 0.5 teeth, 1 fang
   uniform float uAoRef;     // AO value treated as unoccluded
   uniform float uDepthNear; // view-space depth range for the back-fade
   uniform float uDepthFar;
@@ -49,7 +52,7 @@ export const LUM_FRAGMENT = /* glsl */ `
     float depth = clamp((-vViewPos.z - uDepthNear) / (uDepthFar - uDepthNear), 0.0, 1.0);
     float l = (0.02 + pow(key, 1.4) * 0.95 + fill * 0.12 + rim * 0.4) * ao + spec * 0.6 * ao;
     l *= uBoost * mix(1.0, 0.55, depth);
-    gl_FragColor = vec4(l, 0.0, 0.0, 1.0);
+    gl_FragColor = vec4(l, uPart, depth, 1.0);
   }
 `;
 
@@ -82,7 +85,16 @@ export const COMPOSITE_FRAGMENT = /* glsl */ `
   uniform float uLensSoft;   // soft edge, CSS px
   uniform float uRing;       // brightness of the braille ring around the lens
   uniform float uPremultiply;
+  uniform float uGamma;      // tone curve on the light (> 1 = more contrast)
+  uniform float uAo;         // strength of the depth-difference occlusion
+  uniform float uEdge;       // depth step (sphere units) that counts as an edge
+  uniform float uRimLight;   // light given to dots on the near side of an edge
+  uniform float uFangLight;  // minimum light on a fang
+  uniform float uTeeth;      // light multiplier on ordinary teeth
   varying vec2 vUv;
+
+  vec4 lumAt(vec2 css) { return texture2D(tLum, vec2(css.x / uSize.x, 1.0 - css.y / uSize.y)); }
+  float depthAt(vec2 css) { vec4 t = lumAt(css); return mix(2.0, t.b, step(0.5, t.a)); }
 
   // Ordered-dither rank of each of the 8 dots in a cell, so a cell fills in like a braille glyph as light rises.
   float rank(float ix, float iy) {
@@ -107,14 +119,46 @@ export const COMPOSITE_FRAGMENT = /* glsl */ `
     vec2 c = cell * uCell + o + vec2(ix, iy) * uPitch;  // this dot's centre
     c = (floor(c * uScale) + 0.5) / uScale;              // snapped to a device pixel so every dot has the same shape
 
-    vec2 cuv = vec2(c.x / uSize.x, 1.0 - c.y / uSize.y);
-    vec4 s = texture2D(tLum, cuv);
-    float light = s.r * s.a * uGain * (1.0 + uPulse * 0.35) + uPulse * 0.04 * s.a;
+    vec4 s = lumAt(c);
+    float light = pow(max(s.r, 0.0), uGamma) * s.a;
+    float part = s.g;
+    float fangSize = 1.0;
+    if (s.a > 0.5) {
+      float dc = s.b;
+      // Occlusion from nearer surfaces around this dot: deepens the sockets under the brow and the mouth gap.
+      float occ = 0.0;
+      for (int i = 0; i < 8; i++) {
+        float ang = float(i) * 0.7853982 + 0.3927;
+        vec2 dir = vec2(cos(ang), sin(ang));
+        occ += clamp((dc - depthAt(c + dir * uCell.x * 1.25) - 0.008) / 0.05, 0.0, 1.0);
+        occ += clamp((dc - depthAt(c + dir * uCell.x * 2.6) - 0.012) / 0.07, 0.0, 1.0);
+      }
+      light *= 1.0 - uAo * clamp(occ / 10.0, 0.0, 1.0);
+      // Edges one dot pitch away: a nearer neighbour cuts a dark outline; the outer silhouette gets a lit rim.
+      float nearer = 0.0, rim = 0.0, fangNear = 0.0, ledge = 0.0;
+      for (int i = 0; i < 4; i++) {
+        float ang = float(i) * 1.5707963;
+        vec4 n = lumAt(c + vec2(cos(ang), sin(ang)) * uPitch * 1.4);
+        float dn = mix(2.0, n.b, step(0.5, n.a));
+        nearer = max(nearer, dc - dn);
+        rim = max(rim, step(1.5, dn));
+        ledge = max(ledge, step(0.5, sin(ang)) * (dn - dc)); // the surface drops away below this dot: brow ledge, nose, teeth tops
+        fangNear = max(fangNear, step(0.92, n.g) * step(0.5, n.a) * step(dn, dc + 0.01) * step(0.5, abs(cos(ang)))); // widen sideways only
+      }
+      if (part > 0.75 || fangNear > 0.5) {
+        fangSize = part > 0.75 ? mix(0.7, 1.15, smoothstep(0.75, 1.0, s.g)) : 0.8; // thinner toward the tips
+        part = 1.0; light = max(light, uFangLight); nearer = 0.0;
+      }
+      else if (part > 0.25) light *= uTeeth;
+      if (rim > 0.5 || ledge > uEdge) light = max(light, uRimLight);
+      if (nearer > uEdge) light = 0.0;
+    }
+    light = light * uGain * (1.0 + uPulse * 0.35) + uPulse * 0.04 * s.a;
 
     float t = (rank(ix, iy) + 0.5) / 8.0;
     float on = step(mix(uThreshLo, uThreshHi, t), light);
     float k = clamp((light - uThreshLo) / (1.0 - uThreshLo), 0.0, 1.0);
-    float r = mix(uDotMin, uDotMax, sqrt(k)) * (1.0 + uPulse * 0.25);
+    float r = mix(uDotMin, uDotMax, sqrt(k)) * (1.0 + uPulse * 0.25) * fangSize;
     float bright = mix(0.55, 1.0, k) * (1.0 + uPulse * 0.25);
 
     // Lens reticle: a ring of dots just outside the lens edge.
