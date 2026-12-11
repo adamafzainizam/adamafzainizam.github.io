@@ -62,3 +62,7 @@ Extra visuals, any stage: algorithmic-art.
 - Browser Back to `#p-ohrin` can land about 100px low.
 - Very wide screens (1920+) have side gutters from the old `.wrap` max-width.
 - The 1.17 MB model could be decimated further for phones.
+
+## Fang fix interrupted (12 Dec)
+
+An Opus agent started on the fangs and was stopped because of the usage limit. Any uncommitted changes in the working tree are its unfinished, unchecked work: review `git diff` or discard before building on it. The last commit is the good version. After the fix, Adam wants to see whether the site is ready to publish. Note: the repo is public, so docs/ would be visible on GitHub (not on the site).
