@@ -17,7 +17,7 @@ const BASELINE = join(here, '..', 'blender', 'model-baseline.json');
 
 // Final-look thresholds (pushed past the plan's 2x / 6 mm because those read too
 // subtle as braille dots; see model-baseline.json "look").
-const UPPER_RATIO = [2.2, 2.6];      // upper fang length / canineLenUpper
+const UPPER_RATIO = [2.8, 3.4];      // upper fang length / canineLenUpper
 const LOWER_RATIO = [0.5, 0.7];      // lower fang length / upper fang length
 const BROW_DROP_MIN = 7;             // mm, inner points down
 const BROW_FWD_MIN = 3;              // mm, inner points forward
@@ -153,9 +153,10 @@ function browPoints(mesh) {
       }
       if (best > -Infinity) hits.push([y, best * 1000]);
     }
-    const front = Math.max(...hits.map(h => h[1]));
-    const sel = hits.filter(h => h[1] >= front - 4.0);
-    const m = sel.reduce((p, h) => (h[0] < p[0] ? h : p));
+    let fi = 0; hits.forEach((h, i) => { if (h[1] > hits[fi][1]) fi = i; });
+    let j = fi;
+    while (j + 1 < hits.length && hits[j + 1][1] > hits[fi][1] - 4.0) j++;
+    const m = hits[j];
     res[key] = { y: m[0], z: m[1] };
   }
   return res;

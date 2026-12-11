@@ -1,11 +1,70 @@
 {
   "canineLenUpper": 6.63,
-  "canineLenLower": 8.0,
-  "brow": null,
+  "canineLenLower": 8.25,
+  "brow": {
+    "before": {
+      "R_lat": {
+        "y": 42.25,
+        "z": 87.03
+      },
+      "R_in": {
+        "y": 38.5,
+        "z": 96.37
+      },
+      "L_in": {
+        "y": 36.0,
+        "z": 96.31
+      },
+      "L_lat": {
+        "y": 39.5,
+        "z": 87.92
+      }
+    },
+    "after": {
+      "R_lat": {
+        "y": 42.25,
+        "z": 87.03
+      },
+      "R_in": {
+        "y": 29.5,
+        "z": 101.37
+      },
+      "L_in": {
+        "y": 27.0,
+        "z": 101.31
+      },
+      "L_lat": {
+        "y": 39.5,
+        "z": 87.92
+      }
+    }
+  },
   "method": {
-    "canineLen": "visible crown height (mm) at the canine site of each arch shell: rays toward the arch centre along the radial line at 27 deg (upper) / 21 deg (lower) from straight ahead, every 0.25 mm in height; the span where the teeth shell is hit before the bone; mean of left and right.",
+    "canineLen": "visible crown height (mm) at the canine site of each arch shell: rays toward the arch centre along the radial line at 27 deg (upper) / 18 deg (lower) from straight ahead, every 0.25 mm in height; the span where the teeth shell is hit before the bone; mean of left and right.",
     "fangLen": "local bbox extent along three.js Y (includes the 0.9 mm root inside the gum)",
     "brow": "see brow_points() in site_skull.py and browPoints() in glb-contract.mjs"
+  },
+  "look": {
+    "upper_ratio": 3.1,
+    "lower_ratio": 0.69,
+    "brow_drop": 9.0,
+    "brow_fwd": 5.0,
+    "upper_deg": 28.0,
+    "lower_deg": 13.0,
+    "upper_w": [
+      10.0,
+      7.6
+    ],
+    "lower_w": [
+      7.6,
+      6.0
+    ],
+    "upper_bend": 36.0,
+    "lower_bend": 32.0
+  },
+  "fangProudMm": {
+    "upper": 2.2,
+    "lower": 0.6
   },
   "overlapsAtRest": {}
 }

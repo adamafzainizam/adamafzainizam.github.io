@@ -17,8 +17,11 @@ The GLB is exported Y up, so three.js gets (x, y, z) = (X, Z, -Y).
 
 Teeth note: Teeth_Upper / Teeth_Lower are fused arch shells (no separate crowns),
 so the canines cannot be split off. Instead each fang is a new procedural mesh
-placed at the canine position of the arch, and the canine bump of the original
-shell under it is pressed up into the gum so no duplicate tooth shows.
+(curved, tapered, needle tip) standing on the arch; it is wider than the low,
+blobby canine bump of the shell, which it covers, so no duplicate tooth shows
+(press_canine() exists to flatten that bump but is off: PRESS = False, it left
+shards). Each pair is pushed labially just enough to clear the other jaw at the
+rest pose (Mandible.rotation.x = 0.14), checked with BVH overlap tests.
 """
 import bpy, bmesh, json, math, os, sys
 import numpy as np
@@ -36,14 +39,20 @@ MM = 0.001
 # arch centre (x=0, y=cy). Found from the tip profile of each arch shell
 # (the arch corner where the front segment turns into the side segment).
 UPPER_ARCH_CY, UPPER_CANINE_DEG = -62 * MM, 27.0
-LOWER_ARCH_CY, LOWER_CANINE_DEG = -60 * MM, 21.0
+LOWER_ARCH_CY, LOWER_CANINE_DEG = -60 * MM, 18.0
 
 # Look parameters for the final stage (see make_fangs / furrow_brow).
 FINAL = dict(
-    upper_ratio=2.4,      # upper fang length / measured canine length
-    lower_ratio=0.6,      # lower fang length / upper fang length
+    upper_ratio=3.1,      # upper fang length / measured canine length
+    lower_ratio=0.69,     # lower fang length / upper fang length
     brow_drop=9.0 * MM,   # inner brow down
     brow_fwd=5.0 * MM,    # inner brow forward
+    upper_deg=28.0,       # fang sites on the arch (deg from straight ahead); the lower
+    lower_deg=13.0,       # pair sits nearer the midline so the four read apart
+    upper_w=(10.0 * MM, 7.6 * MM),   # fang base width, depth
+    lower_w=(7.6 * MM, 6.0 * MM),
+    upper_bend=36.0,      # deg the tip turns back into the mouth
+    lower_bend=32.0,
 )
 
 
@@ -102,6 +111,11 @@ def prepare():
             o.shape_key_clear()
         o.data.transform(o.matrix_world)
         o.matrix_world = Matrix.Identity(4)
+        # triangulate now so Blender measures exactly the triangles the GLB will have
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.to_mesh(o.data); bm.free()
+        o.data.validate()          # drops one duplicate face the scan has in Skull
         for p in o.data.polygons:
             p.use_smooth = True
     log('prepared', [(n, len(obj(n).data.vertices)) for n in KEEP])
@@ -148,8 +162,9 @@ def brow_points(skull):
     """Supraorbital margin at x = -35, -12, +12, +35 mm, from front ray casts.
 
     Rays along +Y (backward) at fixed x, z from 65 mm down to 15 mm in 0.25 mm
-    steps. The margin is the lowest sample whose hit is within 4 mm of the most
-    forward hit in that window (the bottom edge of the brow ridge in profile).
+    steps. Find the most forward hit in that window, walk down from it, and stop
+    at the first hit 4 mm or more behind it: the sample just above is the margin
+    (the bottom edge of the brow ridge in profile).
     Returned in three.js axes, mm: y = Blender Z, z = -Blender Y.
     Mirrored exactly in tools/check/glb-contract.mjs.
     """
@@ -162,9 +177,11 @@ def brow_points(skull):
             h = bvh.ray_cast(Vector((x * MM, -1.0, z * MM)), Vector((0, 1, 0)))
             if h[0]:
                 hits.append((z, -h[0].y * 1000))   # (three y, three z) in mm
-        front = max(h[1] for h in hits)
-        sel = [h for h in hits if h[1] >= front - 4.0]
-        y, zf = min(sel, key=lambda h: h[0])
+        fi = max(range(len(hits)), key=lambda i: hits[i][1])
+        j = fi
+        while j + 1 < len(hits) and hits[j + 1][1] > hits[fi][1] - 4.0:
+            j += 1
+        y, zf = hits[j]
         res[key] = {'y': round(y, 2), 'z': round(zf, 2)}
     return res
 
@@ -173,19 +190,22 @@ def brow_points(skull):
 
 def smoothstep(e0, e1, x):
     t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
-    return t * t * (3 - 2 * t)
+    return t * t * t * (t * (6 * t - 15) + 10)    # smootherstep (C2)
 
 
 def furrow_brow(drop, fwd):
     """Pull the inner ends of the brow ridges down and forward into an angry V.
 
-    Weight = across(x) * height(z) * depth(y), all smooth, symmetric in x.
-    across: 1 for |x| <= 13 mm, eases to 0 at |x| = 31 mm (lateral ends stay).
-    height: centred on the measured inner margin height; full from 6 mm below to
-            10 mm above it, easing to 0 at 24 mm below / 34 mm above. Wide below
-            falloff keeps the displacement gradient < 1 so nothing folds.
-    depth:  only the front shell (within 14 mm behind the brow front), easing to 0
-            at 34 mm, so the orbit roof deep inside and the cranium stay put.
+    Weight = across(x) * height(z) * depth(y), all C2-smooth, symmetric in x.
+    across: 1 for 9 <= |x| <= 15 mm, eases to 0 at |x| = 31 mm (lateral ends stay)
+            and to 0.4 at the midline (the glabella dips less than the inner
+            brows, so the nasal bones are not crushed into a beak).
+    height: centred on the measured inner margin height; full from 4 mm below to
+            10 mm above it, easing to 0 at 26 mm below (16 mm on the midline, to
+            spare the nasal bones) / 38 mm above. Wide falloffs
+            keep the displacement gradient well under 1 so nothing folds or creases.
+    depth:  only the front shell (within 12 mm behind the brow front), easing to 0
+            at 40 mm, so the deep orbit roof and the cranium stay put.
     """
     sk = obj('Skull')
     nm0 = nonmanifold(sk)
@@ -194,10 +214,13 @@ def furrow_brow(drop, fwd):
     yfront = -np.mean([before['R_in']['z'], before['L_in']['z']]) * MM
     v = verts_np(sk)
     ax = np.abs(v[:, 0])
-    wx = 1 - smoothstep(13 * MM, 31 * MM, ax)
+    mid = smoothstep(0.0, 10 * MM, ax)                 # 0 on the midline, 1 from 10 mm out
+    wx = (1 - smoothstep(15 * MM, 31 * MM, ax)) * (0.4 + 0.6 * mid)
     dz = v[:, 2] - zin
-    wz = np.where(dz < 0, smoothstep(-24 * MM, -6 * MM, dz), 1 - smoothstep(10 * MM, 34 * MM, dz))
-    wy = 1 - smoothstep(yfront + 14 * MM, yfront + 34 * MM, v[:, 1])
+    low = -(16 + 10 * mid) * MM                         # nasal bones: shorter reach below
+    t = np.clip((dz - low) / (-4 * MM - low), 0.0, 1.0)
+    wz = np.where(dz < 0, t * t * t * (t * (6 * t - 15) + 10), 1 - smoothstep(10 * MM, 38 * MM, dz))
+    wy = 1 - smoothstep(yfront + 12 * MM, yfront + 40 * MM, v[:, 1])
     w = wx * wz * wy
     v[:, 2] -= drop * w
     v[:, 1] -= fwd * w
@@ -211,22 +234,29 @@ def furrow_brow(drop, fwd):
 
 # ---------------------------------------------------------------- fangs
 
+PRESS = False
+DEBUG = os.environ.get('SKULL_DEBUG') == '1'
 ROOT = 0.9 * MM   # fang root hidden inside the gum, above the gumline origin
 
 
 def fang_mesh(name, length, width, depth, down, lingual, bend, tilt, root=ROOT,
-              nseg=20, nring=30):
+              nseg=20, nring=30, sink=0.0, sink_len=4.0 * MM, bend_dir=(0, 1, 0)):
     """Curved, tapered fang in local space, origin at the gumline.
 
     down: +1 grows toward -Z (upper), -1 toward +Z (lower).
     lingual: unit horizontal vector pointing into the mouth.
-    bend: tip turning angle toward lingual (rad), growing with (s/L)^2.
+    bend: tip turning angle toward bend_dir (rad, default straight back, +Y), growing
+          with (s/L)^2. Straight back, not radial, so the tip does not drift toward
+          the midline where the lower arch sits further forward.
     tilt: whole fang leans so the tip moves labially (rad).
-    Profile: (1-u) * (1 + 0.45 u (1-u)) -> slightly convex sides, needle tip.
+    Profile: (1-u)^1.12 * (1 + 0.6 u (1-u)) -> slightly convex sides, needle tip.
+    sink: the gum end leans lingually by this much, easing out over sink_len, so
+    a fang that stands proud of the arch still grows out of the bone (no ledge).
     """
     axis = Vector((0, 0, -down))
     lin = Vector(lingual).normalized()
     tan = axis.cross(lin).normalized()
+    bdir = Vector(bend_dir).normalized()
     # centreline by integrating the heading
     steps = 400
     pts, heads = [Vector((0, 0, 0))], [axis.copy()]
@@ -234,19 +264,21 @@ def fang_mesh(name, length, width, depth, down, lingual, bend, tilt, root=ROOT,
     for k in range(steps):
         u = (k + 0.5) / steps
         phi = bend * u * u - tilt
-        h = axis * math.cos(phi) + lin * math.sin(phi)
+        h = (axis * math.cos(phi) + bdir * math.sin(bend * u * u) - lin * math.sin(tilt)).normalized()
         pts.append(pts[-1] + h * ds); heads.append(h)
 
     def at(u):
         i = min(int(u * steps), steps)
-        return pts[i], heads[i]
+        s_ = u * length
+        k = max(0.0, 1.0 - s_ / sink_len) ** 2 if sink else 0.0
+        return pts[i] + lin * (sink * k), heads[i]
 
-    prof = lambda u: (1 - u) * (1 + 0.45 * u * (1 - u))
+    prof = lambda u: (1 - u) ** 1.12 * (1 + 0.6 * u * (1 - u))
     us = [1 - (1 - k / nring) ** 1.35 for k in range(nring)]
     rings = []
     # root ring (inside gum) then crown rings
     p0, h0 = at(0.0)
-    rings.append((p0 - axis * root, h0, 1.0))
+    rings.append((p0 - axis * root + lin * sink * 0.15, h0, 0.97))
     for u in us:
         p, h = at(u)
         rings.append((p, h, prof(u)))
@@ -325,41 +357,114 @@ def make_fangs(stage, base):
     else:
         L_u = FINAL['upper_ratio'] * can_u * MM
         L_l = FINAL['lower_ratio'] * L_u
-        spec_u = dict(width=8.0 * MM, depth=6.6 * MM, bend=math.radians(26), tilt=math.radians(4))
-        spec_l = dict(width=6.2 * MM, depth=5.4 * MM, bend=math.radians(24), tilt=math.radians(2))
+        spec_u = dict(width=FINAL['upper_w'][0], depth=FINAL['upper_w'][1], bend=math.radians(FINAL['upper_bend']), tilt=0.0)
+        spec_l = dict(width=FINAL['lower_w'][0], depth=FINAL['lower_w'][1], bend=math.radians(FINAL['lower_bend']), tilt=0.0)
+        # place the fangs at the look sites (canine lengths above stay measured at the canines)
+        for side, tag in ((1, 'L'), (-1, 'R')):
+            ups[tag] = canine_site(obj('Teeth_Upper'), obj('Skull'), UPPER_ARCH_CY, FINAL['upper_deg'], side, True)
+            lows[tag] = canine_site(obj('Teeth_Lower'), obj('Mandible'), LOWER_ARCH_CY, FINAL['lower_deg'], side, False)
 
-    made = []
-    for tag in 'LR':
-        for upper, site, L, spec, teeth in ((True, ups[tag], L_u, spec_u, obj('Teeth_Upper')),
-                                             (False, lows[tag], L_l, spec_l, obj('Teeth_Lower'))):
+    # The scan is a little asymmetric (left/right gumlines differ by up to 4 mm);
+    # mirror one averaged site per arch so the fangs read as a matched pair.
+    for sites in (ups, lows):
+        gum = float(np.mean([sites[t]['gum_z'] for t in 'LR']))
+        ax = float(np.mean([abs(sites[t]['labial'].x) for t in 'LR']))
+        ay = float(np.mean([sites[t]['labial'].y for t in 'LR']))
+        az = float(np.mean([sites[t]['labial'].z for t in 'LR']))
+        for t, sx in (('L', 1), ('R', -1)):
+            sites[t]['gum_z'] = gum
+            sites[t]['labial'] = Vector((sx * ax, ay, az))
+
+    piv = jaw_pivot()
+    R = Matrix.Translation(piv) @ Matrix.Rotation(JAW_REST, 4, 'X') @ Matrix.Translation(-piv)
+    fixed_lo = rest_bvh([obj('Mandible'), obj('Teeth_Lower')], R)
+    fixed_up = rest_bvh([obj('Skull'), obj('Teeth_Upper')], Matrix.Identity(4))
+
+    def build(upper, proud):
+        site_spec = (ups, L_u, spec_u, obj('Teeth_Upper')) if upper else (lows, L_l, spec_l, obj('Teeth_Lower'))
+        sites, L, spec, teeth = site_spec
+        objs = []
+        for tag in 'LR':
+            site = sites[tag]
             name = 'Fang_%s%s' % ('U' if upper else 'L', tag)
+            old = bpy.data.objects.get(name)
+            if old:
+                me_old = old.data
+                bpy.data.objects.remove(old, do_unlink=True)
+                bpy.data.meshes.remove(me_old)
             out = site['out_dir']
-            # fang sits on the arch, labial face 0.6 mm proud of the shell
-            centre = site['labial'] - out * (spec['depth'] / 2 - 0.6 * MM)
+            # fang sits on the arch, labial face `proud` in front of the shell
+            centre = site['labial'] - out * (spec['depth'] / 2 - proud)
             origin = Vector((centre.x, centre.y, site['gum_z']))
             # total length L (bbox) = crown below the gumline + ROOT hidden in the gum
             me = fang_mesh(name, L - ROOT, spec['width'], spec['depth'], 1 if upper else -1,
-                           -out, spec['bend'], spec['tilt'])
+                           -out, spec['bend'], spec['tilt'], sink=max(0.0, proud + 0.4 * MM))
             o = bpy.data.objects.new(name, me)
             bpy.context.scene.collection.objects.link(o)
             o.location = origin
             o.data.materials.append(teeth.data.materials[0])
-            press_canine(teeth, origin, spec['width'] / 2 - 0.8 * MM, site['gum_z'], upper)
-            made.append(o)
-    return made
+            objs.append(o)
+        bpy.context.view_layer.update()
+        return objs
+
+    # push each pair labially (symmetric) until it clears the other jaw at rest
+    chosen = {}
+    for upper in (True, False):
+        for proud in [x * MM for x in (0.6, 1.0, 1.4, 1.8, 2.2, 2.6, 3.0, 3.5, 4.0)]:
+            objs = build(upper, proud)
+            if upper:
+                ov = [(o, rest_bvh([o], Matrix.Identity(4)).overlap(fixed_lo)) for o in objs]
+                hits = sum(len(x) for _, x in ov)
+                if hits and DEBUG:
+                    for o, x in ov:
+                        for i, j in x[:3]:
+                            c = o.matrix_world @ o.data.polygons[i].center
+                            log('  hit', o.name, 'proud', round(proud * 1000, 1), [round(t * 1000, 1) for t in c])
+            else:
+                hits = sum(len(rest_bvh([o], R).overlap(fixed_up)) for o in objs)
+                ufs = rest_bvh([obj('Fang_UL'), obj('Fang_UR')], Matrix.Identity(4))
+                hits += sum(len(rest_bvh([o], R).overlap(ufs)) for o in objs)
+            if not hits:
+                break
+        chosen['upper' if upper else 'lower'] = round(proud * 1000, 2)
+    log('fangs proud of the arch (mm)', chosen, 'lengths (mm)', round(L_u * 1000, 2), round(L_l * 1000, 2))
+    base['fangProudMm'] = chosen
+    if PRESS:
+        for tag in 'LR':
+            for upper, site, spec, teeth in ((True, ups[tag], spec_u, obj('Teeth_Upper')),
+                                             (False, lows[tag], spec_l, obj('Teeth_Lower'))):
+                o = obj('Fang_%s%s' % ('U' if upper else 'L', tag))
+                press_canine(teeth, o.location, spec['width'] / 2 - 0.8 * MM, site['gum_z'], upper)
+
+
+def rest_bvh(objs, M):
+    vs, ps, off = [], [], 0
+    for o in objs:
+        mw = M @ o.matrix_world
+        vs += [mw @ v.co for v in o.data.vertices]
+        ps += [[i + off for i in p.vertices] for p in o.data.polygons]
+        off += len(o.data.vertices)
+    return BVHTree.FromPolygons(vs, ps)
+
+
+def jaw_pivot():
+    """Midpoint of the two condyle heads: centroid of the Mandible vertices in
+    the top 8 mm on each side of x = 0."""
+    md = obj('Mandible')
+    v = verts_np(md, world=True)
+    cs = []
+    for s in (-1, 1):
+        side = v[v[:, 0] * s > 0]
+        top = side[side[:, 2] > side[:, 2].max() - 8 * MM]
+        cs.append(top.mean(0))
+    return Vector(((cs[0] + cs[1]) / 2).tolist())
 
 
 # ---------------------------------------------------------------- rig
 
 def rig():
     md = obj('Mandible')
-    v = verts_np(md)
-    cs = []
-    for s in (-1, 1):
-        side = v[v[:, 0] * s > 0]
-        top = side[side[:, 2] > side[:, 2].max() - 8 * MM]
-        cs.append(top.mean(0))
-    piv = Vector(((cs[0] + cs[1]) / 2).tolist())
+    piv = jaw_pivot()
     md.data.transform(Matrix.Translation(-piv))
     md.location = piv
     head = bpy.data.objects.new('Head', None)
@@ -446,15 +551,18 @@ def render_views(outdir, prefix, jaw=JAW_REST, res=900):
     cd.type = 'ORTHO'; cd.ortho_scale = 0.26; cd.clip_start = 0.01; cd.clip_end = 5
     tgt = Vector((0, -0.02, -0.005))
     files = []
-    views = {'front': (0, -1, 0.04), 'threequarter': (math.sin(-0.55) * -1, -math.cos(0.55), 0.06),
-             'profile': (1, -0.02, 0.03), 'mouth': (0.35, -1, -0.15)}
-    for name, d in views.items():
+    # name: (view direction from the target, target, ortho scale)
+    views = {'front': ((0, -1, 0.04), tgt, 0.26),
+             'threequarter': (((math.sin(0.55), -math.cos(0.55), 0.06)), tgt, 0.26),
+             'profile': ((1, -0.02, 0.03), tgt, 0.26),
+             'mouth': ((0.3, -1, 0.05), (0, -0.09, -0.05), 0.11),
+             'brow': ((0.15, -1, 0.1), (0, -0.09, 0.03), 0.12),
+             'browside': ((1, 0, 0), (0, -0.09, 0.03), 0.08)}
+    for name, (d, t, scale) in views.items():
         dv = Vector(d).normalized()
-        cam.location = tgt + dv * 1.0
+        cam.location = Vector(t) + dv * 1.0
         cam.rotation_euler = (-dv).to_track_quat('-Z', 'Y').to_euler()
-        cd.ortho_scale = 0.26 if name != 'mouth' else 0.11
-        if name == 'mouth':
-            cam.location = Vector((0, -0.09, -0.05)) + dv * 1.0
+        cd.ortho_scale = scale
         f = os.path.join(outdir, '%s-%s.png' % (prefix, name))
         sc.render.filepath = f
         bpy.ops.render.render(write_still=True)
@@ -482,7 +590,7 @@ def build(stage, out, save=None, renders=None):
     prepare()
     if stage == 'final':
         base['brow'] = furrow_brow(FINAL['brow_drop'], FINAL['brow_fwd'])
-        base['look'] = {k: (round(v * 1000, 2) if k.startswith('brow') else v) for k, v in FINAL.items()}
+        base['look'] = {k: (round(v * 1000, 2) if k.startswith('brow') else ([round(x * 1000, 2) for x in v] if isinstance(v, tuple) else v)) for k, v in FINAL.items()}
     make_fangs(stage, base)
     rig()
     bad = overlap_report()
