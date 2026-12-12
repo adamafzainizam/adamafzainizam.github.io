@@ -2,7 +2,7 @@
 //   pinned  large screens: the section sticks and vertical scroll slides the projects sideways (GSAP)
 //   swipe   narrow screens: native horizontal scroll with snap (CSS)
 //   stacked reduced motion, short screens, or if GSAP fails to load: plain vertical list
-export const PANELS = ['p-draftdrill', 'p-nimana', 'p-campus', 'p-ohrin'];
+export const PANELS = ['p-draftdrill', 'p-ohrin', 'p-applicable', 'p-nimana', 'p-campus'];
 
 const root = document.documentElement;
 const section = document.getElementById('work');

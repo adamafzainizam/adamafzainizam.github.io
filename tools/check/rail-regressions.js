@@ -7,12 +7,12 @@ async page => {
   const cur = () => ev(() => [...document.querySelectorAll('.rail-strip a')].findIndex(a => a.getAttribute('aria-current')));
   await page.setViewportSize({ width: 1440, height: 900 }); await go('#work');
   await page.mouse.move(700, 500);
-  out.notches = []; for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 100); await wait(1100); out.notches.push(await off()); }
+  out.notches = []; for (let i = 0; i < 5; i++) { await page.mouse.wheel(0, 100); await wait(1100); out.notches.push(await off()); }
   await go('#work'); await page.mouse.wheel(0, 300); await wait(250);
-  await page.click('.rail-strip a[href="#p-ohrin"]'); await wait(1800); out.clickDuringSnap = await cur() === 3;
+  await page.click('.rail-strip a[href="#p-campus"]'); await wait(1800); out.clickDuringSnap = await cur() === 4;
   await page.setViewportSize({ width: 1440, height: 900 }); await go('#p-campus'); await wait(800);
   await page.setViewportSize({ width: 390, height: 844 }); await wait(1500);
-  out.keepsPlace = await cur() === 2 && await ev(() => { const r = document.getElementById('p-campus').getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.top < innerHeight / 2; });
+  out.keepsPlace = await cur() === 4 && await ev(() => { const r = document.getElementById('p-campus').getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.top < innerHeight / 2; });
   await go(); await ev(() => document.querySelector('.rail-strip').scrollIntoView({ block: 'end', behavior: 'instant' })); await wait(600);
   await page.click('.rail-strip a[href="#p-ohrin"]'); await wait(1500);
   out.phoneStripShowsPanel = await ev(() => { const r = document.getElementById('p-ohrin').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2 && r.left >= -1 && r.right <= innerWidth + 1; });

@@ -43,6 +43,66 @@ export const SKULL_TUNING = {
 };
 
 const T = SKULL_TUNING;
+
+// Points the stage 3a handles hang on, as [object, local point] so they follow the jaw, the fang scale and the
+// head turn. Chin: lowest Mandible vertex within 5 mm of the midline. Crown: highest Skull vertex. Hinge: the
+// Mandible origin (on the condyle axis). Fangs: gum = origin, tip = the vertex lowest (upper fangs) or highest
+// (lower fangs) in the fang's own space, i.e. the point of the fang.
+// Pivot at the skull's bbox centre: shift the children, keep Head at the origin (and unrotated).
+export function centreHead(head) {
+  head.position.set(0, 0, 0);
+  head.rotation.set(0, 0, 0);
+  head.rotation.order = 'YXZ';
+  head.updateMatrixWorld(true);
+  const centre = new THREE.Box3().setFromObject(head).getCenter(new THREE.Vector3());
+  for (const c of head.children) c.position.sub(centre);
+  head.updateMatrixWorld(true);
+}
+
+// Frames a head of bounding radius `radius` in a w x h CSS px view (T.fill of the shorter side, lifted by T.lift).
+// Returns the camera distance.
+export function aimCamera(camera, radius, w, h) {
+  const rPx = T.fill * Math.min(w, h) / 2;
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(T.fov / 2));
+  const d = radius * (h / 2) / (rPx * tanHalf);
+  camera.aspect = w / h;
+  camera.near = Math.max(0.001, d - radius * 1.5);
+  camera.far = d + radius * 1.5;
+  camera.position.set(0, -T.lift * radius, d);
+  camera.lookAt(0, -T.lift * radius, 0);
+  camera.updateProjectionMatrix();
+  return d;
+}
+
+export function findAnchors(head) {
+  head.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), w = new THREE.Vector3();
+  const pick = (obj, better) => {
+    const pos = obj.geometry.attributes.position;
+    let best = null, bestScore = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const s = better(v, w.copy(v).applyMatrix4(obj.matrixWorld));
+      if (s < bestScore) { bestScore = s; best = v.clone(); }
+    }
+    return best;
+  };
+  const jaw = head.getObjectByName('Mandible'), skull = head.getObjectByName('Skull');
+  const out = {
+    chin: [jaw, pick(jaw, (_, wp) => (Math.abs(wp.x) < 0.005 ? wp.y : Infinity))],
+    crown: [skull, pick(skull, (_, wp) => -wp.y)],
+    hinge: [jaw, new THREE.Vector3()],
+    centre: [head, new THREE.Vector3()],
+    fangs: {},
+  };
+  for (const [key, name] of [['upperL', 'Fang_UL'], ['upperR', 'Fang_UR'], ['lowerL', 'Fang_LL'], ['lowerR', 'Fang_LR']]) {
+    const obj = head.getObjectByName(name);
+    if (!obj) continue;
+    const upper = key.startsWith('upper');
+    out.fangs[key] = { obj, gum: new THREE.Vector3(), tip: pick(obj, lp => (upper ? lp.y : -lp.y)) };
+  }
+  return out;
+}
 const LUM_CLEAR = new THREE.Color().setRGB(0, 0, 2, THREE.LinearSRGBColorSpace);
 const srgb = rgb => new THREE.Vector3(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
 
@@ -83,13 +143,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     lowerR: head.getObjectByName('Fang_LR') ?? null,
   };
 
-  // Pivot at the skull's bbox centre: shift the children, keep Head at the origin.
-  head.position.set(0, 0, 0);
-  head.rotation.set(0, 0, 0);
-  head.rotation.order = 'YXZ';
-  root.updateMatrixWorld(true);
-  const centre = new THREE.Box3().setFromObject(head).getCenter(new THREE.Vector3());
-  for (const c of head.children) c.position.sub(centre);
+  centreHead(head);
   root.updateMatrixWorld(true);
 
   // Tight bounding sphere about the pivot (jaw at rest), and an AO reference from the baked vertex colours.
@@ -108,6 +162,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     }
   }
   aoSamples.sort((a, b) => a - b);
+  const anchorPts = findAnchors(head); // at the jaw rest pose, after centring (local points don't care)
   const aoRef = aoSamples.length ? Math.max(aoSamples[Math.floor(aoSamples.length * 0.92)], 0.05) : 1;
 
   // Materials.
@@ -232,16 +287,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   const pulseNow = now => pulseAmt * Math.pow(0.5, (now - pulseAt) / T.pulseHalfLife);
 
   function frame(w, h) {
-    const aspect = w / h;
-    const rPx = T.fill * Math.min(w, h) / 2;
-    const tanHalf = Math.tan(THREE.MathUtils.degToRad(T.fov / 2));
-    const d = radius * (h / 2) / (rPx * tanHalf);
-    camera.aspect = aspect;
-    camera.near = Math.max(0.001, d - radius * 1.5);
-    camera.far = d + radius * 1.5;
-    camera.position.set(0, -T.lift * radius, d);
-    camera.lookAt(0, -T.lift * radius, 0);
-    camera.updateProjectionMatrix();
+    const d = aimCamera(camera, radius, w, h);
     lumUniforms.uDepthNear.value = d - radius;
     lumUniforms.uDepthFar.value = d + radius;
   }
@@ -350,6 +396,29 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('toBlob failed'))), 'image/png'));
   }
 
+  // Screen positions (CSS px in the canvas) of the handle anchors, for the current pose and size.
+  const proj = new THREE.Vector3();
+  const toScreen = ([obj, p]) => {
+    proj.copy(p);
+    obj.localToWorld(proj).project(camera);
+    return { x: (proj.x + 1) / 2 * cssW, y: (1 - proj.y) / 2 * cssH };
+  };
+  function anchors() {
+    frame(cssW, cssH);
+    root.updateMatrixWorld(true);
+    const out = { w: cssW, h: cssH };
+    for (const k of ['centre', 'crown', 'chin', 'hinge']) out[k] = toScreen(anchorPts[k]);
+    out.fangs = {};
+    for (const [k, f] of Object.entries(anchorPts.fangs)) out.fangs[k] = { gum: toScreen([f.obj, f.gum]), tip: toScreen([f.obj, f.tip]) };
+    return out;
+  }
+  // Straight-line gumline-to-tip distance in mm; scaling stretches the fang along its own Y.
+  const fangMm = (key, s) => {
+    const t = anchorPts.fangs[key]?.tip;
+    return t ? Math.hypot(t.x, t.y * s, t.z) * 1000 : 0;
+  };
+  const fangBaseMm = key => fangMm(key, 1);
+
   const lost = e => { onContextLost?.(e); };
   canvas.addEventListener('webglcontextlost', lost);
 
@@ -357,6 +426,12 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
 
   return {
     renderer, head, jaw, fangs,
+    jawRest: T.jawRest,
+    anchors,
+    fangBaseMm,
+    fangLength(key) { return fangMm(key, fangs[key]?.scale.y ?? 1); },
+    fangScale(key) { return fangs[key]?.scale.y ?? 1; },
+    setFangScale(key, s) { if (fangs[key]) fangs[key].scale.y = s; },
     setRotation(yaw, pitch) { head.rotation.y = yaw; head.rotation.x = pitch; },
     setLens(x, y, strength) { lens.set(x, y, Math.min(1, Math.max(0, strength))); },
     pulse(amount) {

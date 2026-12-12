@@ -1,13 +1,15 @@
 # Handoff: playground portfolio
 
-Last updated 12 Dec 2026. Branch `playground`, **not pushed** (pushing `main` deploys the live site; push only when Adam says so).
+Last updated 13 Dec 2026. Stage 3a and the five-project rail are merged into `playground` and `main` (live). Pushing `main` deploys the live site; push it only when Adam says so.
 
 ## Where things stand
 
-- Stage 1 (braille skull hero) and stage 2 (pinned project rail): built, reviewed by a fresh Opus subagent, fixes committed.
-- Adam tried it locally: "everything feels smooth".
-- Stages 3 to 7: not started.
-- Not yet tested on a real phone.
+- Stage 1 (braille skull hero), stage 2 (pinned project rail) and stage 3a (drag handles + measurement overlay): built and live.
+- Browser checks run on the laptop on 13 Dec. Fixed then: hidden handle labels widening the page after a narrow resize.
+- Work section: one rail of five (draftdrill, Ohrin, applicable, NiMana, Campus Marketplace), each labelled web, ai or mobile. Subsections per field were considered and turned down; revisit with three solid AI projects.
+- Waiting on Adam: GMI Prospect, a separate mobile app not yet listed. Needs description, role, stack, screenshot, link and anything private. Planned as a sixth panel next to NiMana; recheck strip fit.
+- Open: `handlesInsideView` in `handles-checks.js` read false in several runs on 13 Dec, then true; no failing handle was captured. `live` in `hero-checks.js` reads false.
+- Stage 3b and stages 4 to 7: not started. Not yet tested on a real phone. Stage 3a's review-fix commit has not had a second review.
 
 Preview: `python3 -m http.server 4000 --bind 127.0.0.1 --directory ~/Documents/adamafzainizam.github.io`, then http://127.0.0.1:4000/
 
@@ -16,6 +18,19 @@ Preview: `python3 -m http.server 4000 --bind 127.0.0.1 --directory ~/Documents/a
 Lowers moved onto the measured canine (18 deg), old canines carved into the fangs, roots flared into the bone (`carve()`, `eminence()` in `site_skull.py`). GLB contract passes (1.17 MB), skull-still.png regenerated. Adam has not yet looked at it live. Keep the four `Fang_*` objects with origins at the gumline (stage 3 drags them).
 
 Also fixed: a rail race where a strip click soon after a wheel notch could be dragged back by a leftover snap timer (`jumping` guard in `rail.js`).
+
+## Next up
+
+1. GMI Prospect panel, when Adam sends the details.
+2. Stage 3b (expressions) needs Blender, so it stays on the laptop.
+
+Stage 3a design: `docs/superpowers/specs/2026-12-12-stage3a-handles-design.md`, plan: `docs/superpowers/plans/2026-12-12-stage3a-handles.md`. Decisions: once the head is dragged it stops following the cursor until reset; the pose stays on release; Home resets one handle; Up/Right raise a value (Up opens the jaw); on phones the handles show faintly and lines/readouts wait for a touch.
+
+## Continuing from a phone (checked 12 Dec, not yet tried)
+
+- Official docs: in the Claude app's **Code** tab pick `adamafzainizam/adamafzainizam.github.io`, branch `playground`, and say "read docs/HANDOFF.md and continue". Connect GitHub at claude.ai/code first if asked. Claude Duet's help page says it can start Claude Code sessions but does not mention GitHub.
+- A cloud session does not have the laptop's skills, Blender or open browser. Stage 3a (handles + overlay) needs no model rebuild; 3b does (Blender), so leave it for the laptop.
+- Do not copy skills into this repo: it is public.
 
 ## Remaining stages
 
@@ -39,15 +54,19 @@ Extra visuals, any stage: algorithmic-art.
 
 ## Code map
 
+- `assets/js/handles.js` the overlay (handles, lines, callouts, reset), loaded by hero.js once the skull is live. `handle-math.js` limits, drag maths, readouts and `layoutHandles()` (where every handle and callout goes, so nothing overlaps). Skull API gained `anchors()`, `fangLength`, `fangBaseMm`, `fangScale`, `setFangScale`, `jawRest`.
 - `assets/js/hero.js` input, motion, lazy load, fallback. `skull.js` + `skull-shaders.js` rendering (`SKULL_TUNING`). `rail.js` rail.
 - Plan for stages 1-2: `docs/superpowers/plans/2026-12-11-skull-hero-and-rail.md`. Deviations from it: jaw rest 0.24, yaw -0.3, longer fangs, three.js left unminified.
 
 ## Checks
 
+No browser needed: `node --test tools/check/*.test.mjs` (handle maths, anchors on the real model, and the layout across sizes and poses). Note `node --test tools/check/` does not work on Node 22.
+
 `playwright-cli run-code "$(cat tools/check/<file>.js)"` with the server running, in a fresh browser session each time.
 - `hero-checks.js`: the "live" and "touchTurn" results can read false only because software WebGL is slow.
 - `rail-checks.js`: `short: false` is expected (1280x640 is pinned on purpose); one ERR_FAILED is the deliberately blocked model.
 - `rail-regressions.js`: slow wheel, click during snap, resize keeps place, fit at laptop sizes.
+- `handles-checks.js`: stage 3a (hidden at rest, hover/focus show, each handle on top, drags, head hold, reset, keys, resize, context loss, reduced motion).
 - `tools/check/skull.html`: `window.runChecks()` for the renderer.
 
 ## Known minor issues
