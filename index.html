@@ -170,6 +170,33 @@
     [data-skull="live"] .skull-canvas { opacity: 1; }
     @media (prefers-reduced-motion: reduce) { .skull-still, .skull-canvas { transition: none; } }
     .skull-credit { justify-self: end; max-width: 44ch; text-align: right; text-transform: none; font-weight: 400; font-size: 0.75rem; letter-spacing: 0.01em; line-height: 1.5; }
+    /* Stage 3a: drag handles and the measurement overlay (built by assets/js/handles.js). It shares the view's
+       grid cell, ignores the pointer except on handles, and shows on hover, on focus, or while the skull is posed. */
+    .skull-view, .skull-overlay { grid-area: 1 / 1; }
+    .skull-credit { grid-row: 2; }
+    .skull-overlay { position: relative; min-height: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s var(--ease); }
+    .skull-stage:hover .skull-overlay, .skull-overlay:has(:focus-visible), .skull-overlay[data-posed], .skull-overlay[data-active] { opacity: 1; }
+    /* No hover (phones): the handles show faintly so people find them; lines and readouts wait for a touch. */
+    @media (hover: none) {
+      .skull-overlay { opacity: 1; }
+      .skull-overlay:not([data-posed], [data-active], :has(:focus-visible)) :is(.skull-lines, .skull-callout) { opacity: 0; }
+      .skull-overlay:not([data-posed], [data-active], :has(:focus-visible)) .skull-handle { opacity: 0.45; }
+    }
+    .skull-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .skull-lines path { fill: none; stroke: var(--ink); stroke-width: 1; }
+    .skull-lines .dash { stroke-dasharray: 4 3; opacity: 0.6; }
+    .skull-lines .tick { stroke-width: 1.25; }
+    .skull-handle { position: absolute; left: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; pointer-events: auto; touch-action: none; cursor: grab; }
+    .skull-handle::before { content: ""; width: 10px; height: 10px; border: 1.5px solid var(--ink); background: var(--bg); transition: background-color 0.15s, border-color 0.15s, transform 0.15s var(--ease); }
+    .skull-handle:hover::before, .skull-handle:focus-visible::before, .skull-handle.is-active::before { background: var(--accent); border-color: var(--accent); transform: scale(1.25); }
+    .skull-handle.is-active { cursor: grabbing; }
+    .skull-handle:focus-visible { outline-offset: -6px; }
+    .skull-callout { position: absolute; left: 0; top: 0; padding: 0.25rem 0.375rem; border-left: 2px solid var(--accent); background: rgb(6 8 13 / 0.75); color: var(--ink); font-size: 0.75rem; letter-spacing: 0.04em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+    .skull-callout[data-side="-1"] { border-left: 0; border-right: 2px solid var(--accent); }
+    .skull-reset { position: absolute; top: 0; left: 0; min-height: 44px; padding: 0 0.875rem; border: 1px solid var(--line); background: rgb(6 8 13 / 0.75); color: var(--ink); cursor: pointer; pointer-events: auto; }
+    .skull-reset:hover { border-color: var(--accent); }
+    .skull-reset[hidden] { display: none; }
+    @media (prefers-reduced-motion: reduce) { .skull-overlay, .skull-handle::before { transition: none; } }
     .lede { font-size: clamp(1.25rem, 1.7vw, 1.75rem); line-height: 1.45; color: var(--ink); max-width: 30ch; }
     .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
     @media (max-width: 56rem) {
@@ -461,6 +488,17 @@
               </article>
             </div>
           </div>
+        </div>
+
+        <div class="pair">
+          <article class="card reveal">
+            <h3>applicable</h3>
+            <p class="body">an agent skill that turns how i ran my own internship search into rules and tools: a checker that flags stale or unbacked figures in a draft, a pre-send checklist, a tracker that keeps hand-logged status across rebuilds, and a folder scaffold. so far it has only been tested on a fictional profile, and nobody outside the project has used it.</p>
+            <p class="stack-line">Python, MIT licence</p>
+            <div class="links">
+              <a class="link" href="https://github.com/adamafzainizam/applicable">Code</a>
+            </div>
+          </article>
         </div>
       </div>
     </section>
