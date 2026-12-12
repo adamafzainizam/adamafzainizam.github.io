@@ -21,7 +21,7 @@ so the canines cannot be split off. Instead each fang is a new procedural mesh
 blobby canine bump of the shell, which it covers, so no duplicate tooth shows
 (press_canine() exists to flatten that bump but is off: PRESS = False, it left
 shards). Each pair is pushed labially just enough to clear the other jaw at the
-rest pose (Mandible.rotation.x = 0.14), checked with BVH overlap tests.
+rest pose (Mandible.rotation.x = JAW_REST), checked with BVH overlap tests.
 """
 import bpy, bmesh, json, math, os, sys
 import numpy as np
@@ -32,7 +32,7 @@ WORK = '/home/adom/Documents/skull-work/site-skull.blend'
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 BASELINE = os.path.join(REPO, 'tools', 'blender', 'model-baseline.json')
 KEEP = ('Skull', 'Mandible', 'Teeth_Upper', 'Teeth_Lower')
-JAW_REST = 0.14
+JAW_REST = 0.24   # matches SKULL_TUNING.jawRest in assets/js/skull.js
 MM = 0.001
 
 # Canine sites on the arch: angle (deg) from straight ahead, measured around the
@@ -43,15 +43,15 @@ LOWER_ARCH_CY, LOWER_CANINE_DEG = -60 * MM, 18.0
 
 # Look parameters for the final stage (see make_fangs / furrow_brow).
 FINAL = dict(
-    upper_ratio=3.1,      # upper fang length / measured canine length
-    lower_ratio=0.69,     # lower fang length / upper fang length
+    upper_ratio=3.3,      # upper fang length / measured canine length
+    lower_ratio=0.68,     # lower fang length / upper fang length
     brow_drop=9.0 * MM,   # inner brow down
     brow_fwd=5.0 * MM,    # inner brow forward
-    upper_deg=28.0,       # fang sites on the arch (deg from straight ahead); the lower
-    lower_deg=13.0,       # pair sits nearer the midline so the four read apart
+    upper_deg=UPPER_CANINE_DEG,   # fang sites on the arch (deg from straight ahead):
+    lower_deg=LOWER_CANINE_DEG,   # on the measured canines, which carve() then hides
     upper_w=(10.0 * MM, 7.6 * MM),   # fang base width, depth
     lower_w=(7.6 * MM, 6.0 * MM),
-    upper_bend=36.0,      # deg the tip turns back into the mouth
+    upper_bend=30.0,      # deg the tip turns back into the mouth
     lower_bend=32.0,
 )
 
@@ -236,7 +236,11 @@ def furrow_brow(drop, fwd):
 
 PRESS = False
 DEBUG = os.environ.get('SKULL_DEBUG') == '1'
-ROOT = 0.9 * MM   # fang root hidden inside the gum, above the gumline origin
+ROOT = 2.5 * MM   # fang root hidden inside the bone, beyond the gumline origin
+
+
+FLARE, FLARE_U = 0.22, 0.14   # gum collar: base widened by FLARE, easing out by u = FLARE_U
+RINGS = {}   # fang name -> [(local ring centre, inner half-size)] for carve()
 
 
 def fang_mesh(name, length, width, depth, down, lingual, bend, tilt, root=ROOT,
@@ -249,7 +253,9 @@ def fang_mesh(name, length, width, depth, down, lingual, bend, tilt, root=ROOT,
           with (s/L)^2. Straight back, not radial, so the tip does not drift toward
           the midline where the lower arch sits further forward.
     tilt: whole fang leans so the tip moves labially (rad).
-    Profile: (1-u)^1.12 * (1 + 0.6 u (1-u)) -> slightly convex sides, needle tip.
+    Profile: (1-u)^1.12 * (1 + 0.6 u (1-u)) -> slightly convex sides, needle tip,
+    times a gum collar that flares the base out (FLARE) so the fang meets the gum
+    at a shallow angle, like a root, instead of standing on it as a cylinder.
     sink: the gum end leans lingually by this much, easing out over sink_len, so
     a fang that stands proud of the arch still grows out of the bone (no ledge).
     """
@@ -273,12 +279,13 @@ def fang_mesh(name, length, width, depth, down, lingual, bend, tilt, root=ROOT,
         k = max(0.0, 1.0 - s_ / sink_len) ** 2 if sink else 0.0
         return pts[i] + lin * (sink * k), heads[i]
 
-    prof = lambda u: (1 - u) ** 1.12 * (1 + 0.6 * u * (1 - u))
+    prof = lambda u: (1 - u) ** 1.12 * (1 + 0.6 * u * (1 - u)) * (1 + FLARE * max(0.0, 1 - u / FLARE_U) ** 2)
     us = [1 - (1 - k / nring) ** 1.35 for k in range(nring)]
+    us = sorted(set(us + [0.03, 0.07]))   # extra rings to shape the collar
     rings = []
-    # root ring (inside gum) then crown rings
+    # root ring (inside gum, wider still so the collar keeps flaring into the bone) then crown rings
     p0, h0 = at(0.0)
-    rings.append((p0 - axis * root + lin * sink * 0.15, h0, 0.97))
+    rings.append((p0 - axis * root + lin * (sink * 0.15 + 0.8 * MM), h0, 1.06))
     for u in us:
         p, h = at(u)
         rings.append((p, h, prof(u)))
@@ -290,9 +297,10 @@ def fang_mesh(name, length, width, depth, down, lingual, bend, tilt, root=ROOT,
             a = 2 * math.pi * j / nseg
             # labial side a bit fuller than lingual (flatter back face)
             ca, sa = math.cos(a), math.sin(a)
-            dd = depth / 2 * (1.0 if sa < 0 else 0.8)
+            dd = depth / 2 * (1.0 if sa > 0 else 0.8)   # b points labially
             verts.append(p + t * (width / 2 * s * ca) + b * (dd * s * sa))
     tip_p, _ = at(1.0)
+    RINGS[name] = [(p.copy(), min(width / 2, depth / 2 * 0.8) * s) for p, h, s in rings[1:]] + [(tip_p.copy(), 0.0)]
     verts.append(rings[0][0])            # root cap centre
     verts.append(tip_p)                  # apex
     ci, ti = len(verts) - 2, len(verts) - 1
@@ -322,6 +330,108 @@ def fang_mesh(name, length, width, depth, down, lingual, bend, tilt, root=ROOT,
         ca.data[i].color = (g, g * 0.99, g * 0.955, 1.0)
     me.color_attributes.active_color = ca
     return me
+
+
+def carve(teeth, fang, gum_z, upper, reach=2.6 * MM, keep=0.72, ramp=(-0.3 * MM, 1.5 * MM)):
+    """Hide the shell's own canine inside the fang that replaces it.
+
+    The arch shell is one fused mesh, so the canine cannot be cut out. Instead the
+    shell around the fang is squeezed horizontally toward the fang's centreline:
+    within the fang's base half-size R the distance d maps to keep * r(z) (inside
+    the fang at that height), and over the next `reach` it eases back to d.
+    The map is radial and monotone, so the surface cannot fold (pressing the bump
+    straight up into the gum did, and left shards). Below the gumline nothing moves;
+    the weight ramps in over the first 1.5 mm of crown.
+    """
+    rings = [(fang.matrix_world @ p, r) for p, r in RINGS[fang.name]]
+    sgn = -1 if upper else 1                      # crown direction along z
+    R = max(r for _, r in rings[:3])
+    base = rings[0][0]
+    v = verts_np(teeth)
+    ts = np.array([(p.z - gum_z) * sgn for p, _ in rings])
+    moved = 0
+    for i in range(len(v)):
+        x, y, z = v[i]
+        if math.hypot(x - base.x, y - base.y) > R + reach + 6 * MM:
+            continue
+        t = (z - gum_z) * sgn
+        w = smoothstep(ramp[0], ramp[1], t)
+        if w <= 0:
+            continue
+        k = int(np.clip(np.searchsorted(ts, t), 1, len(ts) - 1))
+        f = float(np.clip((t - ts[k - 1]) / max(ts[k] - ts[k - 1], 1e-9), 0, 1))
+        c = rings[k - 1][0].lerp(rings[k][0], f)
+        r = rings[k - 1][1] * (1 - f) + rings[k][1] * f
+        if t < ts[0]:
+            c, r = rings[0][0], rings[0][1]
+        dx, dy = x - c.x, y - c.y
+        d = math.hypot(dx, dy)
+        if d >= R + reach or d < 1e-9:
+            continue
+        rin = keep * r
+        d2 = d * rin / R if d <= R else rin + (d - R) * (R + reach - rin) / reach
+        d2 = d + (d2 - d) * w
+        v[i, 0], v[i, 1] = c.x + dx * d2 / d, c.y + dy * d2 / d
+        moved += 1
+    set_verts_np(teeth, v)
+    return moved
+
+
+def eminence(bone, fang, gum_z, upper, out, cy, height, inset=0.0):
+    """Raise a root ridge (canine eminence) in the bone above/below a fang.
+
+    The fang is wider and stands further out than the scan's canine, so its gum
+    end would stand proud of the bone as a ledge. Like a real canine root, the
+    bone is swollen out to meet the fang's collar (`inset` behind it) at the
+    gumline, fading out over `height` into the bone and to the sides.
+    Only labial-facing bone vertices move, straight out along the arch radial.
+    """
+    me = fang.data
+    mw = fang.matrix_world
+    near = [mw @ v.co for v in me.vertices if abs(v.co.z) <= 0.8 * MM]
+    rad = lambda p: (p - Vector((0, cy, p.z))).dot(out)
+    collar_r = max(rad(p) for p in near)
+    side = out.cross(Vector((0, 0, 1))).normalized()
+    c = mw.translation
+    half = max(abs((p - c).dot(side)) for p in near)
+    sgn = 1 if upper else -1                       # into the bone along z
+    v = verts_np(bone)
+    nrm = np.zeros(len(v) * 3); bone.data.vertices.foreach_get('normal', nrm); nrm = nrm.reshape(-1, 3)
+    o3 = np.array(out[:])
+    t = (v[:, 2] - gum_z) * sgn
+    q = np.abs((v - np.array(c[:])) @ np.array(side[:]))
+    r = (v - np.array([0, cy, 0])) @ o3
+    sel = (t > -1.5 * MM) & (t < height) & (q < half + 3 * MM) & (nrm @ o3 > -0.2) & (r > collar_r - 6 * MM)
+    idx = np.nonzero(sel)[0]
+    a = np.array([smoothstep(-1.5 * MM, 0.3 * MM, x) * (1 - smoothstep(1.2 * MM, height, x)) for x in t[idx]])
+    a *= np.array([1 - smoothstep(0.45 * half, half + 3 * MM, x) for x in q[idx]])
+    # fade (not cut) by facing and by depth, so no vertex jumps away from a neighbour
+    a *= np.array([smoothstep(-0.2, 0.5, x) for x in nrm[idx] @ o3])
+    a *= np.array([1 - smoothstep(2.5 * MM, 5.5 * MM, x) for x in collar_r - r[idx]])
+    push = np.maximum(0.0, collar_r - inset - r[idx]) * a
+    v[idx] += push[:, None] * o3[None, :]
+    moved = int((push > 1e-5).sum())
+    # then wrap the bone round the collar on every side (the sides and back of a
+    # fang wider than the scan's canine would otherwise show its root): bone that
+    # faces away from the fang axis and sits inside the collar's outline is pushed
+    # out to it, fading over the first `wrap` into the bone
+    wrap = 4.0 * MM
+    N = np.array([[p.x - c.x, p.y - c.y] for p in near])
+    rel = v[:, :2] - np.array([c.x, c.y])
+    d = np.hypot(rel[:, 0], rel[:, 1])
+    t = (v[:, 2] - gum_z) * sgn
+    sel = (t > -1.5 * MM) & (t < wrap) & (d < np.abs(N).max() * 1.5 + 3 * MM) & (d > 1e-6)
+    for i in np.nonzero(sel)[0]:
+        u = rel[i] / d[i]
+        gap = float((N @ u).max()) - d[i]
+        if gap <= 0:
+            continue
+        w = smoothstep(-1.5 * MM, 0.3 * MM, t[i]) * (1 - smoothstep(0.8 * MM, wrap, t[i]))
+        w *= smoothstep(-0.2, 0.5, float(nrm[i, :2] @ u)) * (1 - smoothstep(2.0 * MM, 4.0 * MM, gap))
+        v[i, :2] += u * gap * w
+        moved += w > 1e-3
+    set_verts_np(bone, v)
+    return moved
 
 
 def press_canine(teeth, centre, radius, gum_z, upper):
@@ -398,7 +508,7 @@ def make_fangs(stage, base):
             origin = Vector((centre.x, centre.y, site['gum_z']))
             # total length L (bbox) = crown below the gumline + ROOT hidden in the gum
             me = fang_mesh(name, L - ROOT, spec['width'], spec['depth'], 1 if upper else -1,
-                           -out, spec['bend'], spec['tilt'], sink=max(0.0, proud + 0.4 * MM))
+                           -out, spec['bend'], spec['tilt'], sink=0.5 * MM)
             o = bpy.data.objects.new(name, me)
             bpy.context.scene.collection.objects.link(o)
             o.location = origin
@@ -429,6 +539,19 @@ def make_fangs(stage, base):
         chosen['upper' if upper else 'lower'] = round(proud * 1000, 2)
     log('fangs proud of the arch (mm)', chosen, 'lengths (mm)', round(L_u * 1000, 2), round(L_l * 1000, 2))
     base['fangProudMm'] = chosen
+    for tag in 'LR':
+        for upper, sites in ((True, ups), (False, lows)):
+            o = obj('Fang_%s%s' % ('U' if upper else 'L', tag))
+            n = eminence(obj('Skull' if upper else 'Mandible'), o, sites[tag]['gum_z'], upper,
+                         sites[tag]['out_dir'], UPPER_ARCH_CY if upper else LOWER_ARCH_CY,
+                         height=(10.0 if upper else 8.0) * MM)
+            log('eminence under', o.name, n, 'bone vertices')
+            # the bone mesh has its own tooth-shaped layer just behind the shell's
+            # crowns, so it is squeezed into the fang too
+            for part in (('Teeth_Upper', 'Skull') if upper else ('Teeth_Lower', 'Mandible')):
+                n = carve(obj(part), o, sites[tag]['gum_z'], upper,
+                          ramp=(-0.3 * MM, 1.5 * MM) if part.startswith('Teeth') else (0.8 * MM, 2.6 * MM))
+                log('carved', o.name, part, n, 'vertices')
     if PRESS:
         for tag in 'LR':
             for upper, site, spec, teeth in ((True, ups[tag], spec_u, obj('Teeth_Upper')),
@@ -584,7 +707,7 @@ def build(stage, out, save=None, renders=None):
                              '%.0f deg (lower) from straight ahead, every 0.25 mm in height; the span '
                              'where the teeth shell is hit before the bone; mean of left and right.'
                              % (UPPER_CANINE_DEG, LOWER_CANINE_DEG),
-                'fangLen': 'local bbox extent along three.js Y (includes the 0.9 mm root inside the gum)',
+                'fangLen': 'local bbox extent along three.js Y (includes the 2.5 mm root inside the bone)',
                 'brow': 'see brow_points() in site_skull.py and browPoints() in glb-contract.mjs',
             }}
     prepare()

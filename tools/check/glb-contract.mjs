@@ -103,8 +103,9 @@ const fang = {};
 for (const n of ['Fang_UL', 'Fang_UR', 'Fang_LL', 'Fang_LR']) {
   const b = bbox(nodes[n]);
   const upper = n[5] === 'U';
-  if (upper) check(`${n} hangs from its gumline origin`, b.max.y <= 0.001 && b.min.y < -0.004, `y ${mm(b.min.y)}..${mm(b.max.y)}`);
-  else check(`${n} rises from its gumline origin`, b.min.y >= -0.001 && b.max.y > 0.004, `y ${mm(b.min.y)}..${mm(b.max.y)}`);
+  // the root may reach up to 3 mm past the gumline origin into the bone
+  if (upper) check(`${n} hangs from its gumline origin`, b.max.y <= 0.003 && b.min.y < -0.004, `y ${mm(b.min.y)}..${mm(b.max.y)}`);
+  else check(`${n} rises from its gumline origin`, b.min.y >= -0.003 && b.max.y > 0.004, `y ${mm(b.min.y)}..${mm(b.max.y)}`);
   fang[n] = { len: b.max.y - b.min.y, upper, b };
 }
 
