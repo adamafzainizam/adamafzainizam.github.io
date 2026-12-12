@@ -1,15 +1,15 @@
 # Handoff: playground portfolio
 
-Last updated 13 Dec 2026. Stage 3a and the five-project rail are merged into `playground` and `main` (live). Pushing `main` deploys the live site; push it only when Adam says so.
+Last updated 13 Dec 2026. Stage 3a and the six-project rail are merged into `playground` and `main` (live). Pushing `main` deploys the live site; push it only when Adam says so.
 
 ## Where things stand
 
 - Stage 1 (braille skull hero), stage 2 (pinned project rail) and stage 3a (drag handles + measurement overlay): built and live.
 - Browser checks run on the laptop on 13 Dec. Fixed then: hidden handle labels widening the page after a narrow resize.
-- Work section: one rail of five (draftdrill, Ohrin, applicable, NiMana, Campus Marketplace), each labelled web, ai or mobile. Subsections per field were considered and turned down; revisit with three solid AI projects.
-- Waiting on Adam: GMI Prospect, a separate mobile app not yet listed. Needs description, role, stack, screenshot, link and anything private. Planned as a sixth panel next to NiMana; recheck strip fit.
+- Work section: one rail of six (draftdrill, Ohrin, applicable, NiMana, GMI Prospect, Campus Marketplace), each labelled web, ai or mobile. Below 75rem the strip is three per row. Subsections per field were considered and turned down; revisit with three solid AI projects.
+- Panel images for applicable (real `claims_check.py` output) and GMI Prospect (three screenshots from its public repo) were generated; `object-fit: contain` on #0a0e16.
 - Open: `handlesInsideView` in `handles-checks.js` read false in several runs on 13 Dec, then true; no failing handle was captured. `live` in `hero-checks.js` reads false.
-- Stage 3b and stages 4 to 7: not started. Not yet tested on a real phone. Stage 3a's review-fix commit has not had a second review.
+- Stage 3b and stages 4 to 7: not started. Adam checked the five-project version on a phone: looks good (GMI Prospect not yet seen on one). Stage 3a's review-fix commit has not had a second review.
 
 Preview: `python3 -m http.server 4000 --bind 127.0.0.1 --directory ~/Documents/adamafzainizam.github.io`, then http://127.0.0.1:4000/
 
@@ -21,8 +21,7 @@ Also fixed: a rail race where a strip click soon after a wheel notch could be dr
 
 ## Next up
 
-1. GMI Prospect panel, when Adam sends the details.
-2. Stage 3b (expressions) needs Blender, so it stays on the laptop.
+1. Stage 3b (expressions) needs Blender, so it stays on the laptop.
 
 Stage 3a design: `docs/superpowers/specs/2026-12-12-stage3a-handles-design.md`, plan: `docs/superpowers/plans/2026-12-12-stage3a-handles.md`. Decisions: once the head is dragged it stops following the cursor until reset; the pose stays on release; Home resets one handle; Up/Right raise a value (Up opens the jaw); on phones the handles show faintly and lines/readouts wait for a touch.
 
