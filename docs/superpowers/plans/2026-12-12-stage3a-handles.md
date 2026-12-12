@@ -42,9 +42,9 @@
 `isPosed({jaw, scales: number[], heldYaw}) -> bool`.
 
 - [ ] Step 1: tests: `jawReadout(0.24) === 'jaw 0°'`; `jawReadout(0.24 + 10 * Math.PI / 180) === 'jaw 10°'`; `fangReadout(21.94) === '21.9 mm'`; `headReadout(0) === 'head straight'`; `headReadout(0.3)` is `'head 17° right'`, `headReadout(-0.3)` is `'head 17° left'`; `jawFromDrag(0.24, 50, 100) ≈ 0.74`, clamps at 0.75 and 0.10, arm below 20 px treated as 20; `fangScaleFromDrag(1, {0,0}, {0,10}, {0,15}) ≈ 1.5`, `{0,40}` clamps 1.8, pointer behind the gum clamps 0.5, tip within 4 px of gum returns the start scale; `headFromDrag(-0.3, 100) ≈ 0.3`, clamps -1.3 and 0.7; `stepJaw(0.24, 1) ≈ 0.24 + 2°`; `stepFang(1, 20, 1) ≈ 1.05`; `stepHead(0, -1) ≈ -5°`; `isPosed` false at defaults, true for jaw off rest, any scale ≠ 1, or a held yaw.
-- [ ] Step 2: `node --test tools/check/` fails (module missing).
+- [ ] Step 2: `node --test tools/check/*.test.mjs` fails (module missing).
 - [ ] Step 3: implement; readouts round to whole degrees and one decimal mm, `-0` prints as `0`.
-- [ ] Step 4: `node --test tools/check/` passes.
+- [ ] Step 4: `node --test tools/check/*.test.mjs` passes.
 - [ ] Step 5: commit.
 
 ### Task 2: Skull anchors and fang length
@@ -71,7 +71,7 @@
 - [ ] Step 3: `hero.js`: held yaw pins `tYaw` and `tPitch = REST_PITCH`, skips sway, follow and touch turning; draw() ends with `handles?.update()`; lazy-import `handles.js` after live; destroy on fallback.
 - [ ] Step 4: `handles.js`: overlay is a sibling of `.skull-view` (`role="group"`, label "pose the skull"), SVG lines + `role="slider"` handles with `aria-valuetext`, callouts, reset button; pointer capture drags; arrow keys and Home; `data-posed` and reset `hidden` from `isPosed`.
 - [ ] Step 5: `index.html` CSS: view and overlay share grid cell 1/1, credit row 2; overlay hidden until stage hover, focus-within or posed; always faint on `(hover: none)`; handles `touch-action: none`.
-- [ ] Step 6: `node --test tools/check/` and `node --check` on every module; (laptop) run `handles-checks.js`, `hero-checks.js`, `rail-regressions.js`.
+- [ ] Step 6: `node --test tools/check/*.test.mjs` and `node --check` on every module; (laptop) run `handles-checks.js`, `hero-checks.js`, `rail-regressions.js`.
 - [ ] Step 7: commit.
 
 ### Task 4: Review and handoff

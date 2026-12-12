@@ -92,7 +92,7 @@ corners, Helvetica, lowercase copy with no em-dashes.
 
 ## Verification
 
-- `node --test tools/check/` for the maths.
+- `node --test tools/check/*.test.mjs` for the maths.
 - `tools/check/handles-checks.js` (playwright-cli, on the laptop: the cloud
   session cannot download a browser): handles appear only when live, drag
   changes the pose and the readout, release keeps it, held head stops follow,
