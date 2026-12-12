@@ -78,6 +78,9 @@ export function mountHandles({ stage, view, api, pose }) {
     return `fang ${fangReadout(api.fangLength(id))}`;
   }
 
+  // Hidden handles still count towards the page's width, so a new canvas size is laid out even while hidden.
+  // Watch the canvas, not the view: a frame can run after the view has changed but before the renderer has resized.
+  let laidW = 0, laidH = 0;
   function update() {
     const isP = posed();
     if (isP !== wasPosed) {
@@ -85,7 +88,9 @@ export function mountHandles({ stage, view, api, pose }) {
       overlay.toggleAttribute('data-posed', isP);
       reset.hidden = !isP;
     }
-    if (!shown()) return;
+    const { width: w, height: h } = api.renderer.domElement;
+    if (!shown() && w === laidW && h === laidH) return;
+    laidW = w; laidH = h;
     const a = api.anchors(), L = layoutHandles(a, a.w, a.h);
     for (const id of ids) {
       const part = parts[id], { anchor, handle, callout } = L[id], side = callout.side;

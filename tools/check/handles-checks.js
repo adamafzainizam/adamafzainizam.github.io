@@ -148,6 +148,13 @@ async page => {
   out.reducedHolds = Math.abs((await pose()).yaw - y1) < 1e-6;
   out.reducedErrors = errors.slice();
 
+  // resize while unposed and hidden: the callouts must not keep their wide-screen places and widen the page
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(url); await waitLive(); await waitOverlay(); await page.mouse.move(5, 5); await wait(800);
+  await page.setViewportSize({ width: 390, height: 844 }); await wait(1500);
+  out.overflowHidden390 = await ev(() => document.documentElement.scrollWidth <= innerWidth);
+  await page.setViewportSize({ width: 1440, height: 900 }); await wait(600);
+
   // no skull, no overlay
   await page.route('**/skull.glb', r => r.abort()); await page.goto(url); await wait(4000);
   out.noSkullNoOverlay = await ev(() => !document.querySelector('.skull-overlay'));
