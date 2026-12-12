@@ -220,7 +220,7 @@
 
     /* Work: stacked by default (no script, or reduced motion). Swipe on phones, pinned rail on large screens. */
     .rail { display: flex; flex-direction: column; gap: 2rem; }
-    .rail-strip ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); background: rgb(6 8 13 / 0.7); }
+    .rail-strip ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); background: rgb(6 8 13 / 0.7); }
     .rail-strip li + li { border-left: 1px solid var(--line); }
     .rail-strip a { display: flex; align-items: center; gap: 0.6rem; min-height: 3rem; height: 100%; padding: 0.25rem 1rem; font-weight: 700; font-size: 0.9375rem; line-height: 1.2; text-decoration: none; color: var(--ink-2); box-shadow: inset 0 3px 0 transparent; transition: color 0.2s var(--ease), background-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
     .rail-strip a b { color: var(--accent); font-weight: 700; }
@@ -230,11 +230,18 @@
     .rail-strip a:hover { color: var(--ink); }
     .rail-strip a:focus-visible { outline-offset: -3px; }
     .rail-strip a[aria-current="true"] { color: var(--ink); background-color: var(--denim-2); box-shadow: inset 0 3px 0 var(--accent); }
+    @media (max-width: 74.99rem) {
+      .rail-strip ol { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .rail-strip li:nth-child(3n+1) { border-left: 0; }
+      .rail-strip li:nth-child(n+4) { border-top: 1px solid var(--line); }
+      [data-rail="pinned"] .rail-strip a { min-height: 2.25rem; }
+      [data-rail="pinned"] #work .panel-copy { gap: 0.5rem; }
+    }
     @media (max-width: 40rem) {
       .rail-strip ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .rail-strip li:nth-child(odd) { border-left: 0; }
+      .rail-strip li:nth-child(even) { border-left: 1px solid var(--line); }
       .rail-strip li:nth-child(n+3) { border-top: 1px solid var(--line); }
-      .rail-strip li:last-child:nth-child(odd) { grid-column: 1 / -1; }
     }
     .rail-track { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5rem; }
     .panel { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(2rem, 3vw, 4rem); align-items: center; min-width: 0; }
@@ -243,9 +250,9 @@
     /* A wide promo frame: show all of it, on its own dark green, instead of cropping. */
     #p-nimana .win-body { background: #13251e; }
     #p-nimana .win-body img { aspect-ratio: 16 / 9; object-position: center; }
-    /* Terminal text: show all of it, on the image's own background. */
-    #p-applicable .win-body { background: #0a0e16; }
-    #p-applicable .win-body img { object-fit: contain; }
+    /* Terminal text and phone screens: show all of it, on the image's own background. */
+    #p-applicable .win-body, #p-prospect .win-body { background: #0a0e16; }
+    #p-applicable .win-body img, #p-prospect .win-body img { object-fit: contain; }
     .panel-copy { display: grid; gap: 1.25rem; justify-items: start; align-content: center; min-width: 0; }
     .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 2rem; margin: 0; padding: 1.25rem 0; border-block: 1px solid var(--line); width: 100%; }
     .facts dt { color: var(--ink-2); font-size: 0.875rem; letter-spacing: 0.01em; }
@@ -401,7 +408,8 @@
               <li><a href="#p-ohrin"><b>02</b> <span>Ohrin</span> <small>ai</small></a></li>
               <li><a href="#p-applicable"><b>03</b> <span>applicable</span> <small>ai</small></a></li>
               <li><a href="#p-nimana"><b>04</b> <span>NiMana</span> <small>mobile</small></a></li>
-              <li><a href="#p-campus"><b>05</b> <span>Campus Marketplace</span> <small>web</small></a></li>
+              <li><a href="#p-prospect"><b>05</b> <span>GMI Prospect</span> <small>mobile</small></a></li>
+              <li><a href="#p-campus"><b>06</b> <span>Campus Marketplace</span> <small>web</small></a></li>
             </ol>
           </nav>
           <div class="rail-view">
@@ -491,6 +499,30 @@
                       <a class="link" href="https://github.com/adamafzainizam/NiMana">how it works</a>
                     </div>
                     <p class="note">android app in java on firebase, with a react web portal. the app isn't on google play and the source is private, so the linked repo explains it with diagrams and a promo video.</p>
+                </div>
+              </article>
+              <article class="panel card" id="p-prospect">
+                <a class="panel-shot" href="https://github.com/adamafzainizam/gmi-prospect-app" aria-label="Open the GMI Prospect showcase repo" tabindex="-1">
+                  <div class="win">
+                    <div class="win-bar"><i></i><i></i><i></i><span>gmi_prospect</span></div>
+                    <div class="win-body">
+                      <img src="/assets/site/gmi-prospect.png" width="1280" height="800" loading="lazy" alt="Three GMI Prospect screens: the home screen, entering SPM grades, and the diplomas the student qualifies for.">
+                    </div>
+                  </div>
+                </a>
+                <div class="panel-copy">
+                    <h3>GMI Prospect <span class="field">mobile</span></h3>
+                    <p class="body">an offline android app for people thinking of applying to GMI: browse programmes, check which ones you qualify for, and send an enquiry. i built it solo for a course mini project. it has not been adopted and has no users.</p>
+                    <dl class="facts">
+                      <div><dt>programmes</dt><dd>21</dd></div>
+                      <div><dt>languages</dt><dd>EN, BM</dd></div>
+                      <div><dt>unit tests</dt><dd>534</dd></div>
+                      <div><dt>internet</dt><dd>none</dd></div>
+                    </dl>
+                    <div class="links">
+                      <a class="link" href="https://github.com/adamafzainizam/gmi-prospect-app">how it works</a>
+                    </div>
+                    <p class="note">java and xml, with the eligibility rules in their own pure java module. a student project, not an official GMI product. the source is private.</p>
                 </div>
               </article>
               <article class="panel card" id="p-campus">
