@@ -17,6 +17,10 @@ Lowers moved onto the measured canine (18 deg), old canines carved into the fang
 
 Also fixed: a rail race where a strip click soon after a wheel notch could be dragged back by a leftover snap timer (`jumping` guard in `rail.js`).
 
+## Next up
+
+Site is live on `main` (pushed 12 Dec, lede now "i build stuff"). Stage 3 is specced and agreed: `docs/superpowers/specs/2026-12-12-stage3-handles-and-expressions.md` (3a handles + overlay, then 3b expressions; default stays angry with fangs). No stage 3 code yet. Work on `playground`; merging to `main` deploys.
+
 ## Remaining stages
 
 Each gets a short design chat and Adam's OK before building.
