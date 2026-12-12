@@ -21,6 +21,12 @@ Also fixed: a rail race where a strip click soon after a wheel notch could be dr
 
 Site is live on `main` (pushed 12 Dec, lede now "i build stuff"). Stage 3 is specced and agreed: `docs/superpowers/specs/2026-12-12-stage3-handles-and-expressions.md` (3a handles + overlay, then 3b expressions; default stays angry with fangs). No stage 3 code yet. Work on `playground`; merging to `main` deploys.
 
+## Continuing from a phone (checked 12 Dec, not yet tried)
+
+- Official docs: in the Claude app's **Code** tab pick `adamafzainizam/adamafzainizam.github.io`, branch `playground`, and say "read docs/HANDOFF.md and continue". Connect GitHub at claude.ai/code first if asked. Claude Duet's help page says it can start Claude Code sessions but does not mention GitHub.
+- A cloud session does not have the laptop's skills, Blender or open browser. Stage 3a (handles + overlay) needs no model rebuild; 3b does (Blender), so leave it for the laptop.
+- Do not copy skills into this repo: it is public.
+
 ## Remaining stages
 
 Each gets a short design chat and Adam's OK before building.
