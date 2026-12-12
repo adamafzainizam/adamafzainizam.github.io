@@ -1,10 +1,11 @@
 // Stage 3a: drag handles on the jaw, the four fangs and the head turn, with a technical-drawing overlay.
 // hero.js imports this once the skull is live and calls update() after every frame it draws.
 // The pose stays on release; the reset button (shown only while posed) puts everything back.
+// Where things go on screen is decided by layoutHandles() in handle-math.js (tested on the real model).
 
 import {
-  JAW, FANG, HEAD, jawReadout, fangReadout, headReadout, jawFromDrag, fangScaleFromDrag, headFromDrag,
-  stepJaw, stepFang, stepHead, isPosed,
+  JAW, FANG, HEAD, HIT, jawReadout, fangReadout, headReadout, jawFromDrag, fangScaleFromDrag, headFromDrag,
+  stepJaw, stepFang, stepHead, isPosed, layoutHandles,
 } from './handle-math.js';
 
 const FANGS = ['upperL', 'upperR', 'lowerL', 'lowerR'];
@@ -13,16 +14,11 @@ const LABEL = {
   upperL: 'upper left fang', upperR: 'upper right fang', lowerL: 'lower left fang', lowerR: 'lower right fang',
 };
 const DEG = 180 / Math.PI;
-const HALF = 22;          // half the 44 px hit area
-const CALLOUT_W = 96;     // room kept for a callout when clamping it inside the stage
 const SVG = 'http://www.w3.org/2000/svg';
-
-// What each arrow key does: +1 opens the jaw, lengthens a fang, turns the head to screen right.
-const KEY_DIR = {
-  jaw: { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 },
-  fang: { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 },
-  head: { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 },
-};
+// Arrow keys: Up and Right raise the value (open the jaw, lengthen a fang, turn the head to screen right).
+const KEY_DIR = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 };
+const f = n => n.toFixed(1);
+const seg = (a, b) => `M${f(a.x)} ${f(a.y)}L${f(b.x)} ${f(b.y)}`;
 
 function make(tag, attrs, text) {
   const el = tag === 'path' || tag === 'svg' || tag === 'g' ? document.createElementNS(SVG, tag) : document.createElement(tag);
@@ -32,7 +28,7 @@ function make(tag, attrs, text) {
 }
 
 // pose: { hold(yaw), release(), yaw(), held(), grab(on), redraw() } from hero.js.
-export function mountHandles({ view, api, pose }) {
+export function mountHandles({ stage, view, api, pose }) {
   const ids = ['jaw', ...FANGS.filter(k => api.fangs[k]), 'head'];
   const overlay = make('div', { class: 'skull-overlay', role: 'group', 'aria-label': 'pose the skull' });
   const svg = make('svg', { class: 'skull-lines', 'aria-hidden': 'true' });
@@ -49,31 +45,31 @@ export function mountHandles({ view, api, pose }) {
     });
     const callout = make('span', { class: 'skull-callout', 'data-for': id, 'aria-hidden': 'true' });
     overlay.append(handle, callout);
-    parts[id] = { handle, callout, dash, solid, text: '', d: '' };
+    parts[id] = { handle, callout, dash, solid, text: '', aria: '', d: '' };
   }
   const reset = make('button', { type: 'button', class: 'skull-reset tag', hidden: '' }, 'reset');
   overlay.append(reset);
   view.after(overlay);
 
-  // Cached overlay size, so update() only writes to the DOM.
-  let W = view.clientWidth, H = view.clientHeight;
-  const ro = new ResizeObserver(() => { W = overlay.clientWidth; H = overlay.clientHeight; });
-  ro.observe(overlay);
-
-  const kind = id => (id === 'jaw' || id === 'head' ? id : 'fang');
   const scales = () => FANGS.map(k => api.fangScale(k));
   const posed = () => isPosed({ jaw: api.jaw.rotation.x, scales: scales(), heldYaw: pose.held() });
 
-  // Slider values in the units the readouts use.
+  // Only lay things out while the overlay can be seen: hovered, focused, posed, dragged, or a screen with no hover.
+  const noHover = window.matchMedia?.('(hover: none)');
+  let hovering = false, focused = false, drag = null, wasPosed = null;
+  const shown = () => hovering || focused || drag || wasPosed || noHover?.matches;
+
+  // Slider values in the units the readouts use. The head reports the held yaw, not the spring on its way there.
   function aria(id) {
     if (id === 'jaw') {
-      return [(JAW.min - JAW.rest) * DEG, (JAW.max - JAW.rest) * DEG, Math.round((api.jaw.rotation.x - JAW.rest) * DEG), jawReadout(api.jaw.rotation.x)];
+      const x = api.jaw.rotation.x;
+      return [(JAW.min - JAW.rest) * DEG, (JAW.max - JAW.rest) * DEG, Math.round((x - JAW.rest) * DEG), jawReadout(x)];
     }
     if (id === 'head') {
-      const y = api.head.rotation.y;
+      const y = pose.held() ?? api.head.rotation.y;
       return [HEAD.min * DEG, HEAD.max * DEG, Math.round(y * DEG), headReadout(y)];
     }
-    const base = api.fangBaseMm(id), mm = api.fangLength(id);
+    const mm = api.fangLength(id), base = api.fangBaseMm(id);
     return [base * FANG.min, base * FANG.max, +mm.toFixed(1), `${LABEL[id]} ${fangReadout(mm)}`];
   }
   function readout(id) {
@@ -82,77 +78,64 @@ export function mountHandles({ view, api, pose }) {
     return `fang ${fangReadout(api.fangLength(id))}`;
   }
 
-  let wasPosed = null;
   function update() {
-    const a = api.anchors(), c = a.centre;
-    const sideOf = p => (p.x >= c.x ? 1 : -1);
-    for (const id of ids) {
-      const part = parts[id];
-      let p, side, call, dash, solid = '';
-      const f = n => n.toFixed(1);
-      if (id === 'jaw') {
-        p = a.chin; side = sideOf(p);
-        call = { x: p.x + side * 48, y: p.y + 36 };
-        dash = `M${f(a.hinge.x)} ${f(a.hinge.y)}L${f(p.x)} ${f(p.y)}`;                       // the jaw's radius
-      } else if (id === 'head') {
-        p = a.crown; side = sideOf(p) || 1;
-        call = { x: p.x + side * 40, y: p.y - 30 };
-        dash = `M${f(p.x)} ${f(p.y)}L${f(c.x)} ${f(c.y)}`;                                    // centre line
-        solid = `M${f(c.x - 6)} ${f(c.y)}L${f(c.x + 6)} ${f(c.y)}M${f(c.x)} ${f(c.y - 6)}L${f(c.x)} ${f(c.y + 6)}`; // centre mark
-      } else {
-        const { gum, tip } = a.fangs[id];
-        p = tip; side = sideOf(tip);
-        call = { x: tip.x + side * 64, y: tip.y + (id.startsWith('upper') ? -26 : 26) };
-        // Dimension line beside the fang: offset 10 px outward, ticks at both ends, dashed extension lines.
-        const dx = tip.x - gum.x, dy = tip.y - gum.y, len = Math.hypot(dx, dy) || 1;
-        let nx = -dy / len, ny = dx / len;
-        if (nx * side < 0) { nx = -nx; ny = -ny; }
-        const o = 10, t = 4;
-        const g1 = { x: gum.x + nx * o, y: gum.y + ny * o }, t1 = { x: tip.x + nx * o, y: tip.y + ny * o };
-        dash = `M${f(gum.x)} ${f(gum.y)}L${f(g1.x + nx * 3)} ${f(g1.y + ny * 3)}M${f(tip.x)} ${f(tip.y)}L${f(t1.x + nx * 3)} ${f(t1.y + ny * 3)}`;
-        solid = `M${f(g1.x)} ${f(g1.y)}L${f(t1.x)} ${f(t1.y)}`
-          + `M${f(g1.x - nx * t)} ${f(g1.y - ny * t)}L${f(g1.x + nx * t)} ${f(g1.y + ny * t)}`
-          + `M${f(t1.x - nx * t)} ${f(t1.y - ny * t)}L${f(t1.x + nx * t)} ${f(t1.y + ny * t)}`;
-      }
-      // Keep the callout inside the stage; the leader runs from the anchor to the callout's edge.
-      call.x = side > 0 ? Math.min(call.x, W - CALLOUT_W) : Math.max(call.x, CALLOUT_W);
-      call.y = Math.min(Math.max(call.y, 10), H - 10);
-      dash += `M${f(p.x)} ${f(p.y)}L${f(call.x)} ${f(call.y)}`;
-
-      part.handle.style.transform = `translate(${f(p.x - HALF)}px, ${f(p.y - HALF)}px)`;
-      part.callout.style.transform = `translate(${f(call.x)}px, ${f(call.y)}px) translate(${side > 0 ? 0 : -100}%, -50%)`;
-      if (part.callout.dataset.side !== String(side)) part.callout.dataset.side = side;
-      const d = dash + '|' + solid;
-      if (d !== part.d) { part.d = d; part.dash.setAttribute('d', dash); part.solid.setAttribute('d', solid || 'M0 0'); }
-      const text = readout(id);
-      if (text !== part.text) {
-        part.text = text;
-        part.callout.textContent = text;
-        const [min, max, now, valueText] = aria(id);
-        part.handle.setAttribute('aria-valuemin', String(Math.round(min * 10) / 10));
-        part.handle.setAttribute('aria-valuemax', String(Math.round(max * 10) / 10));
-        part.handle.setAttribute('aria-valuenow', String(now));
-        part.handle.setAttribute('aria-valuetext', valueText);
-      }
-    }
     const isP = posed();
     if (isP !== wasPosed) {
       wasPosed = isP;
       overlay.toggleAttribute('data-posed', isP);
       reset.hidden = !isP;
     }
+    if (!shown()) return;
+    const a = api.anchors(), L = layoutHandles(a, a.w, a.h);
+    for (const id of ids) {
+      const part = parts[id], { anchor, handle, callout } = L[id], side = callout.side;
+      let dash = '', solid = '';
+      if (id === 'jaw') {
+        dash = seg(a.hinge, anchor);                                           // the jaw's radius
+      } else if (id === 'head') {
+        const c = a.centre;
+        dash = seg(anchor, c);                                                 // centre line
+        solid = `M${f(c.x - 6)} ${f(c.y)}h12M${f(c.x)} ${f(c.y - 6)}v12`;     // centre mark
+      } else {
+        // Dimension line beside the fang: 10 px out on the callout's side, ticks at both ends, dashed extensions.
+        const { gum, tip } = a.fangs[id];
+        const dx = tip.x - gum.x, dy = tip.y - gum.y, len = Math.hypot(dx, dy) || 1;
+        let nx = -dy / len, ny = dx / len;
+        if (nx * side < 0) { nx = -nx; ny = -ny; }
+        const at = (p, o) => ({ x: p.x + nx * o, y: p.y + ny * o });
+        dash = seg(gum, at(gum, 13)) + seg(tip, at(tip, 13));
+        solid = seg(at(gum, 10), at(tip, 10)) + seg(at(gum, 6), at(gum, 14)) + seg(at(tip, 6), at(tip, 14));
+      }
+      if (Math.hypot(handle.x - anchor.x, handle.y - anchor.y) > 1) dash += seg(anchor, handle); // leader
+
+      part.handle.style.transform = `translate(${f(handle.x - HIT / 2)}px, ${f(handle.y - HIT / 2)}px)`;
+      part.callout.style.transform = `translate(${f(callout.x)}px, ${f(callout.y)}px) translate(${side > 0 ? 0 : side < 0 ? -100 : -50}%, -50%)`;
+      if (part.callout.dataset.side !== String(side)) part.callout.dataset.side = side;
+      const d = dash + '|' + solid;
+      if (d !== part.d) { part.d = d; part.dash.setAttribute('d', dash || 'M0 0'); part.solid.setAttribute('d', solid || 'M0 0'); }
+      const text = readout(id);
+      if (text !== part.text) { part.text = text; part.callout.textContent = text; }
+      const [min, max, now, valueText] = aria(id);
+      if (valueText !== part.aria) {
+        part.aria = valueText;
+        part.handle.setAttribute('aria-valuemin', String(Math.round(min * 10) / 10));
+        part.handle.setAttribute('aria-valuemax', String(Math.round(max * 10) / 10));
+        part.handle.setAttribute('aria-valuenow', String(now));
+        part.handle.setAttribute('aria-valuetext', valueText);
+      }
+    }
   }
 
   // Dragging: pointer capture on the handle, so a drag can leave the stage and the page doesn't scroll.
-  let drag = null;
   const onDown = e => {
-    const id = e.currentTarget.dataset.handle;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const el = e.currentTarget, id = el.dataset.handle;
     e.stopPropagation(); // the stage's own touch turn must not start
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.focus({ preventScroll: true });
-    e.currentTarget.classList.add('is-active');
+    el.setPointerCapture(e.pointerId);
+    el.focus({ preventScroll: true });
+    el.classList.add('is-active');
+    overlay.setAttribute('data-active', '');
     pose.grab(true);
     const a = api.anchors();
     drag = {
@@ -167,11 +150,10 @@ export function mountHandles({ view, api, pose }) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 2) return;
     drag.moved = true;
-    const k = kind(drag.id);
-    if (k === 'jaw') api.jaw.rotation.x = jawFromDrag(drag.jaw, dy, drag.arm);
-    else if (k === 'head') pose.hold(headFromDrag(drag.yaw, dx));
+    if (drag.id === 'jaw') api.jaw.rotation.x = jawFromDrag(drag.jaw, dy, drag.arm);
+    else if (drag.id === 'head') pose.hold(headFromDrag(drag.yaw, dx));
     else {
-      // Move the tip by the pointer's travel, so grabbing the handle off-centre doesn't jump.
+      // The tip moves by the pointer's travel (the handle stands off the tip), along the fang's axis.
       const { gum, tip } = drag.fang;
       api.setFangScale(drag.id, fangScaleFromDrag(drag.scale, gum, tip, { x: tip.x + dx, y: tip.y + dy }));
     }
@@ -180,6 +162,7 @@ export function mountHandles({ view, api, pose }) {
   const onUp = e => {
     if (!drag || e.pointerId !== drag.pid) return;
     parts[drag.id].handle.classList.remove('is-active');
+    overlay.removeAttribute('data-active');
     drag = null;
     pose.grab(false);
     pose.redraw();
@@ -191,15 +174,12 @@ export function mountHandles({ view, api, pose }) {
     else api.setFangScale(id, 1);
   }
   const onKey = e => {
-    const id = e.currentTarget.dataset.handle, k = kind(id);
+    const id = e.currentTarget.dataset.handle, dir = KEY_DIR[e.key];
     if (e.key === 'Home') resetOne(id);
-    else {
-      const dir = KEY_DIR[k][e.key];
-      if (!dir) return;
-      if (k === 'jaw') api.jaw.rotation.x = stepJaw(api.jaw.rotation.x, dir);
-      else if (k === 'head') pose.hold(stepHead(pose.yaw(), dir));
-      else api.setFangScale(id, stepFang(api.fangScale(id), api.fangBaseMm(id), dir));
-    }
+    else if (!dir) return;
+    else if (id === 'jaw') api.jaw.rotation.x = stepJaw(api.jaw.rotation.x, dir);
+    else if (id === 'head') pose.hold(stepHead(pose.yaw(), dir));
+    else api.setFangScale(id, stepFang(api.fangScale(id), api.fangBaseMm(id), dir));
     e.preventDefault();
     pose.redraw();
   };
@@ -219,11 +199,21 @@ export function mountHandles({ view, api, pose }) {
     if (hadFocus) parts.jaw.handle.focus({ preventScroll: true }); // the button hides itself
   });
 
+  const onEnter = () => { hovering = true; update(); };
+  const onLeave = () => { hovering = false; };
+  stage.addEventListener('pointerenter', onEnter);
+  stage.addEventListener('pointerleave', onLeave);
+  overlay.addEventListener('focusin', () => { focused = true; update(); });
+  overlay.addEventListener('focusout', () => { focused = false; });
+
+  hovering = true; // lay out once now, so nothing jumps when the overlay first fades in
   update();
+  hovering = stage.matches(':hover');
   return {
     update,
     destroy() {
-      ro.disconnect();
+      stage.removeEventListener('pointerenter', onEnter);
+      stage.removeEventListener('pointerleave', onLeave);
       overlay.remove();
     },
   };

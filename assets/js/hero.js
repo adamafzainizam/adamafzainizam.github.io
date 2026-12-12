@@ -9,7 +9,7 @@ const view = stage && stage.querySelector('.skull-view');
 const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
 const coarseQuery = matchMedia('(pointer: coarse)');
 
-const BASE_YAW = -0.3;
+const BASE_YAW = -0.3;    // handle-math.js HEAD.base and HEAD.range repeat BASE_YAW and TOUCH_RANGE
 const REST_YAW = -0.3;    // reduced-motion pose
 const REST_PITCH = 0.08;  // chin slightly down: the brow overhangs the sockets
 const IDLE_AFTER = 2500;
@@ -101,7 +101,7 @@ async function start() {
   }
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const idle = !touch && now - lastInput > IDLE_AFTER;
+    const idle = !touch && !grabbed && now - lastInput > IDLE_AFTER;
     if (idle && !lensTarget) {
       if (coarseQuery.matches && now - Math.max(lastInput, wokeAt) > SLEEP_AFTER) { asleep = true; return stop(); }
       if (last && now - last < 31) return; // the slow sway only needs 30 fps
@@ -146,20 +146,24 @@ async function start() {
   }, { passive: true });
 
   addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch' || reduced || held !== null || grabbed) return;
+    if (e.pointerType === 'touch' || reduced) return;
     wake();
+    if (held !== null || grabbed) return;
     const r = stage.getBoundingClientRect();
     tYaw = BASE_YAW + 0.6 * clamp((e.clientX - (r.left + r.width / 2)) / (innerWidth / 2));
     tPitch = 0.22 * clamp((e.clientY - (r.top + r.height / 2)) / (innerHeight / 2));
     lastInput = performance.now();
   }, { passive: true });
 
-  view.addEventListener('pointermove', (e) => {
+  // The lens follows a mouse anywhere over the view, handles included (they sit on top of it, in the stage).
+  stage.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
-    placeLens(e);
+    const r = view.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) placeLens(e);
+    else lensTarget = 0;
     if (reduced) drawOnce();
   }, { passive: true });
-  view.addEventListener('pointerleave', (e) => {
+  stage.addEventListener('pointerleave', (e) => {
     if (e.pointerType === 'touch') return;
     lensTarget = 0;
     if (reduced) drawOnce();
@@ -230,7 +234,7 @@ async function start() {
     },
   };
   import('/assets/js/handles.js')
-    .then(({ mountHandles }) => { if (!lost) handles = mountHandles({ view, api, pose }); })
+    .then(({ mountHandles }) => { if (!lost) handles = mountHandles({ stage, view, api, pose }); })
     .catch(() => { /* no handles; the skull still works */ });
   done(api);
 }

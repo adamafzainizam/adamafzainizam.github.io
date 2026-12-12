@@ -46,7 +46,34 @@ const T = SKULL_TUNING;
 
 // Points the stage 3a handles hang on, as [object, local point] so they follow the jaw, the fang scale and the
 // head turn. Chin: lowest Mandible vertex within 5 mm of the midline. Crown: highest Skull vertex. Hinge: the
-// Mandible origin (on the condyle axis). Fangs: gum = origin, tip = the vertex furthest from the gumline.
+// Mandible origin (on the condyle axis). Fangs: gum = origin, tip = the vertex lowest (upper fangs) or highest
+// (lower fangs) in the fang's own space, i.e. the point of the fang.
+// Pivot at the skull's bbox centre: shift the children, keep Head at the origin (and unrotated).
+export function centreHead(head) {
+  head.position.set(0, 0, 0);
+  head.rotation.set(0, 0, 0);
+  head.rotation.order = 'YXZ';
+  head.updateMatrixWorld(true);
+  const centre = new THREE.Box3().setFromObject(head).getCenter(new THREE.Vector3());
+  for (const c of head.children) c.position.sub(centre);
+  head.updateMatrixWorld(true);
+}
+
+// Frames a head of bounding radius `radius` in a w x h CSS px view (T.fill of the shorter side, lifted by T.lift).
+// Returns the camera distance.
+export function aimCamera(camera, radius, w, h) {
+  const rPx = T.fill * Math.min(w, h) / 2;
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(T.fov / 2));
+  const d = radius * (h / 2) / (rPx * tanHalf);
+  camera.aspect = w / h;
+  camera.near = Math.max(0.001, d - radius * 1.5);
+  camera.far = d + radius * 1.5;
+  camera.position.set(0, -T.lift * radius, d);
+  camera.lookAt(0, -T.lift * radius, 0);
+  camera.updateProjectionMatrix();
+  return d;
+}
+
 export function findAnchors(head) {
   head.updateMatrixWorld(true);
   const v = new THREE.Vector3(), w = new THREE.Vector3();
@@ -116,13 +143,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     lowerR: head.getObjectByName('Fang_LR') ?? null,
   };
 
-  // Pivot at the skull's bbox centre: shift the children, keep Head at the origin.
-  head.position.set(0, 0, 0);
-  head.rotation.set(0, 0, 0);
-  head.rotation.order = 'YXZ';
-  root.updateMatrixWorld(true);
-  const centre = new THREE.Box3().setFromObject(head).getCenter(new THREE.Vector3());
-  for (const c of head.children) c.position.sub(centre);
+  centreHead(head);
   root.updateMatrixWorld(true);
 
   // Tight bounding sphere about the pivot (jaw at rest), and an AO reference from the baked vertex colours.
@@ -266,16 +287,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   const pulseNow = now => pulseAmt * Math.pow(0.5, (now - pulseAt) / T.pulseHalfLife);
 
   function frame(w, h) {
-    const aspect = w / h;
-    const rPx = T.fill * Math.min(w, h) / 2;
-    const tanHalf = Math.tan(THREE.MathUtils.degToRad(T.fov / 2));
-    const d = radius * (h / 2) / (rPx * tanHalf);
-    camera.aspect = aspect;
-    camera.near = Math.max(0.001, d - radius * 1.5);
-    camera.far = d + radius * 1.5;
-    camera.position.set(0, -T.lift * radius, d);
-    camera.lookAt(0, -T.lift * radius, 0);
-    camera.updateProjectionMatrix();
+    const d = aimCamera(camera, radius, w, h);
     lumUniforms.uDepthNear.value = d - radius;
     lumUniforms.uDepthFar.value = d + radius;
   }
@@ -394,13 +406,18 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   function anchors() {
     frame(cssW, cssH);
     root.updateMatrixWorld(true);
-    const out = {};
+    const out = { w: cssW, h: cssH };
     for (const k of ['centre', 'crown', 'chin', 'hinge']) out[k] = toScreen(anchorPts[k]);
     out.fangs = {};
     for (const [k, f] of Object.entries(anchorPts.fangs)) out.fangs[k] = { gum: toScreen([f.obj, f.gum]), tip: toScreen([f.obj, f.tip]) };
     return out;
   }
-  const fangBaseMm = key => Math.abs(anchorPts.fangs[key]?.tip.y ?? 0) * 1000;
+  // Straight-line gumline-to-tip distance in mm; scaling stretches the fang along its own Y.
+  const fangMm = (key, s) => {
+    const t = anchorPts.fangs[key]?.tip;
+    return t ? Math.hypot(t.x, t.y * s, t.z) * 1000 : 0;
+  };
+  const fangBaseMm = key => fangMm(key, 1);
 
   const lost = e => { onContextLost?.(e); };
   canvas.addEventListener('webglcontextlost', lost);
@@ -412,7 +429,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     jawRest: T.jawRest,
     anchors,
     fangBaseMm,
-    fangLength(key) { return fangBaseMm(key) * (fangs[key]?.scale.y ?? 1); },
+    fangLength(key) { return fangMm(key, fangs[key]?.scale.y ?? 1); },
     fangScale(key) { return fangs[key]?.scale.y ?? 1; },
     setFangScale(key, s) { if (fangs[key]) fangs[key].scale.y = s; },
     setRotation(yaw, pitch) { head.rotation.y = yaw; head.rotation.x = pitch; },

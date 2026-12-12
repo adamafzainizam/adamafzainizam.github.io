@@ -41,7 +41,9 @@ async page => {
   await page.mouse.move(stage.x, stage.y); await wait(500);
   out.hoverShows = (await opacity()) > 0.9;
   await page.mouse.move(5, 5); await wait(500);
-  await ev(() => document.querySelector('.skull-handle[data-handle="jaw"]').focus()); await wait(400);
+  // keyboard focus (Tab away and back, so :focus-visible matches as it would for a real keyboard user)
+  await ev(() => document.querySelector('.skull-handle[data-handle="jaw"]').focus());
+  await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab'); await wait(400);
   out.focusShows = (await opacity()) > 0.9;
   await ev(() => document.activeElement.blur());
   out.handlesInsideView = await ev(() => {
@@ -51,6 +53,11 @@ async page => {
       return r.width >= 44 && r.height >= 44 && x >= v.left && x <= v.right && y >= v.top && y <= v.bottom;
     });
   });
+  // every handle is the thing under its own centre, so a press there grabs that handle and not a neighbour
+  out.handlesOnTop = await ev(() => [...document.querySelectorAll('.skull-handle')].every(h => {
+    const r = h.getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === h;
+  }));
 
   // jaw: drag down opens, readout changes, release keeps it
   const p0 = await pose(), t0 = await text('.skull-callout[data-for="jaw"]');
@@ -59,6 +66,13 @@ async page => {
   out.jawDrag = p1.jaw > p0.jaw + 0.1 && (await text('.skull-callout[data-for="jaw"]')) !== t0;
   out.jawStays = Math.abs((await pose()).jaw - p1.jaw) < 1e-6;
   out.resetShown = await ev(() => !document.querySelector('.skull-reset').hidden);
+  out.resetClear = await ev(() => {
+    const b = document.querySelector('.skull-reset').getBoundingClientRect();
+    return [...document.querySelectorAll('.skull-handle')].every(h => {
+      const r = h.getBoundingClientRect();
+      return r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom;
+    });
+  });
   await page.mouse.move(5, 5); await wait(500);
   out.posedStaysVisible = (await opacity()) > 0.9;
 
@@ -88,7 +102,7 @@ async page => {
   // keyboard
   await ev(() => document.querySelector('.skull-handle[data-handle="jaw"]').focus());
   const k0 = (await pose()).jaw;
-  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); // Up opens the jaw
   const k1 = (await pose()).jaw;
   await page.keyboard.press('Home');
   out.keys = Math.abs(k1 - k0 - 4 * Math.PI / 180) < 1e-3 && Math.abs((await pose()).jaw - 0.24) < 1e-6
@@ -101,9 +115,10 @@ async page => {
   await ev(() => document.querySelector('#skull-stage').scrollIntoView({ behavior: 'instant' })); await wait(500);
   out.resizePosed = await ev(async () => {
     const a = (await (await import('/assets/js/hero.js')).skullReady).anchors();
+    const want = (await import('/assets/js/handle-math.js')).layoutHandles(a, a.w, a.h).jaw.handle;
     const h = document.querySelector('.skull-handle[data-handle="jaw"]').getBoundingClientRect();
     const v = document.querySelector('.skull-view').getBoundingClientRect();
-    return Math.hypot(h.x + h.width / 2 - (v.left + a.chin.x), h.y + h.height / 2 - (v.top + a.chin.y)) < 2;
+    return Math.hypot(h.x + h.width / 2 - (v.left + want.x), h.y + h.height / 2 - (v.top + want.y)) < 2;
   });
   out.overflow390 = await ev(() => document.documentElement.scrollWidth <= innerWidth);
   await page.screenshot({ path: 'h-phone.png' });
