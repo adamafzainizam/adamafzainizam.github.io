@@ -11,18 +11,11 @@ Last updated 12 Dec 2026. Branch `playground`, **not pushed** (pushing `main` de
 
 Preview: `python3 -m http.server 4000 --bind 127.0.0.1 --directory ~/Documents/adamafzainizam.github.io`, then http://127.0.0.1:4000/
 
-## Open bug: fangs look janky (do this first)
+## Fangs: fixed (12 Dec)
 
-Adam, 12 Dec: "the skull's fangs are kinda janky. the bottom fangs look like they're just glued onto the existing ones but the top fangs look somewhat better."
+Lowers moved onto the measured canine (18 deg), old canines carved into the fangs, roots flared into the bone (`carve()`, `eminence()` in `site_skull.py`). GLB contract passes (1.17 MB), skull-still.png regenerated. Adam has not yet looked at it live. Keep the four `Fang_*` objects with origins at the gumline (stage 3 drags them).
 
-Leads (not yet verified):
-- The teeth are one fused shell, so each fang is a new mesh laid over it (`tools/blender/site_skull.py`). The original canine bump underneath was never removed (flattening it left shards).
-- Lower fangs sit 13° round the arch from straight ahead, but the measured lower canine is at 18°. Uppers are at 28° against a canine at 27°. That mismatch probably explains why only the lowers look stuck on.
-- Things to try: move the lowers onto the real canine position; cut away the tooth under each fang and blend the root into the gum.
-
-Rebuild: `blender -b ~/Documents/skull-work/site-skull.blend --python tools/blender/site_skull.py -- --stage final --out assets/models/skull.glb --renders <dir>` (headless; leave Adam's open Blender alone; never write into `~/Documents/james-chin-portfolio`).
-Then: `node tools/check/glb-contract.mjs assets/models/skull.glb --final` (GLB limit 1.2 MB, about 31 KB spare), judge it in the braille render on the page, and regenerate `assets/site/skull-still.png` (reduced motion on, `api.toImage({width:960,height:1200})`, quantize to 64 colours with PIL).
-Keep the four objects `Fang_UL/UR/LL/LR` with origins at the gumline (stage 3 drags them).
+Also fixed: a rail race where a strip click soon after a wheel notch could be dragged back by a leftover snap timer (`jumping` guard in `rail.js`).
 
 ## Remaining stages
 
@@ -62,7 +55,3 @@ Extra visuals, any stage: algorithmic-art.
 - Browser Back to `#p-ohrin` can land about 100px low.
 - Very wide screens (1920+) have side gutters from the old `.wrap` max-width.
 - The 1.17 MB model could be decimated further for phones.
-
-## Fang fix interrupted (12 Dec)
-
-An Opus agent started on the fangs and was stopped because of the usage limit. Any uncommitted changes in the working tree are its unfinished, unchecked work: review `git diff` or discard before building on it. The last commit is the good version. After the fix, Adam wants to see whether the site is ready to publish. Note: the repo is public, so docs/ would be visible on GitHub (not on the site).

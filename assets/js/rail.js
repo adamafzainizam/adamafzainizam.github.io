@@ -29,6 +29,8 @@ function setCurrent(i) {
 
 // A snap still running would override a jump. getTween(true) gives 0 once a snap has finished,
 // and `0?.kill()` throws (?. only skips null and undefined), so test it plainly.
+let jumping = false; // true while a jump is in flight: snapTo then returns its input, so a snap timer left over from a wheel notch cannot drag the page back
+let jumpTimer = 0;
 function stopSnap() {
   const snap = st && st.getTween(true);
   if (snap) snap.kill();
@@ -45,6 +47,9 @@ export function jumpTo(target, { instant = false } = {}) {
   const behavior = instant || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
   if (st) {
     stopSnap();
+    jumping = true;
+    clearTimeout(jumpTimer);
+    jumpTimer = setTimeout(() => { jumping = false; }, instant ? 150 : 1400);
     scrollTo({ top: st.start + (i / last) * (st.end - st.start), behavior });
   } else if (root.dataset.rail === 'swipe') {
     // The strip sits under tall panels, so bring the top of the panel back on screen too.
@@ -137,7 +142,12 @@ async function startPinning() {
         invalidateOnRefresh: true,
         // No inertia: a jump (strip click, Tab) must not be read as a flick and carried onward.
         // Directional (the default): even one wheel notch moves on, it never drags you back.
-        snap: { snapTo: 1 / last, inertia: false, duration: { min: 0.2, max: 0.5 }, delay: 0.15, ease: 'power1.inOut' },
+        snap: { snapTo: (value, self) => {
+          if (jumping) return value;
+          // directional, as the numeric form is: one notch always moves on to the next panel
+          const raw = value * last;
+          return (self.direction > 0 ? Math.ceil(raw - 1e-3) : Math.floor(raw + 1e-3)) / last;
+        }, inertia: false, duration: { min: 0.2, max: 0.5 }, delay: 0.15, ease: 'power1.inOut' },
         onUpdate: (self) => setCurrent(Math.round(self.progress * last)),
       },
     });
