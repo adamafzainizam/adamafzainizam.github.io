@@ -1,3 +1,4 @@
 title: Adam Afzainizam
 description: Software engineering notes, empirical studies, and projects
 theme: jekyll-theme-minimal
+exclude: [docs, tools]

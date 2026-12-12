@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>skull harness</title>
+  <link rel="icon" href="data:,">
+  <script type="importmap">{"imports": {"three": "/assets/vendor/three/three.module.js", "three/addons/": "/assets/vendor/three/addons/"}}</script>
+  <style>
+    html, body { margin: 0; background: #06080d; color: #9aa5ba; font: 12px/1.4 Helvetica, Arial, sans-serif; }
+    #c { display: block; width: 600px; height: 750px; }
+    #log { position: fixed; right: 8px; top: 8px; white-space: pre; }
+  </style>
+</head>
+<body>
+  <!-- Bare harness for T4 checks and tuning. ?model=<url> loads another GLB; ?lens=1 follows the mouse with the chrome lens. -->
+  <canvas id="c"></canvas>
+  <div id="log"></div>
+  <script type="module">
+    import { mountSkull, SKULL_TUNING } from '/assets/js/skull.js';
+    const q = new URLSearchParams(location.search);
+    const canvas = document.getElementById('c');
+    const log = document.getElementById('log');
+    window.apiReady = mountSkull(canvas, {
+      modelUrl: q.get('model') || '/assets/models/skull.glb',
+      onContextLost: () => { log.textContent = 'context lost'; },
+    }).then(api => {
+      window.api = api;
+      api.setRotation(-0.45, 0);
+      api.render();
+      if (q.get('lens')) {
+        canvas.addEventListener('pointermove', e => { api.setLens(e.offsetX, e.offsetY, 1); api.render(); });
+        canvas.addEventListener('pointerleave', () => { api.setLens(0, 0, 0); api.render(); });
+      }
+      return api;
+    }, err => { log.textContent = 'mount failed: ' + err.message; throw err; });
+
+    // The T4 checks from the plan: playwright-cli eval "() => window.runChecks()"; every value must be true.
+    window.runChecks = async () => {
+      await window.apiReady;
+      const a = window.api, px = async blob => { const b = await createImageBitmap(blob), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d'); x.drawImage(b, 0, 0); return x.getImageData(0, 0, b.width, b.height); };
+      const cover = (d, x0, y0, w, h) => { let n = 0; for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (d.data[(y * d.width + x) * 4 + 3] > 8) n++; return n / (w * h); };
+      a.setRotation(-0.45, 0); a.setLens(0, 0, 0);
+      const still = await px(await a.toImage({ width: 600, height: 750 }));
+      const mid = cover(still, 250, 300, 100, 100), corner = cover(still, 0, 0, 40, 40);
+      a.pulse(1); const pulsed = cover(await px(await a.toImage({ width: 600, height: 750 })), 250, 300, 100, 100);
+      a.setLens(300, 375, 1); a.render();
+      const chrome = await px(await a.toImage({ width: 600, height: 750, chrome: true }));
+      let red = 0; for (let i = 0; i < chrome.data.length; i += 4) if (chrome.data[i] > chrome.data[i + 1] + 60 && chrome.data[i + 3] > 200) red++;
+      a.setLens(0, 0, 0); a.renderer.info.reset(); a.render(); const callsOff = a.renderer.info.render.calls;
+      return {
+        names: a.jaw.name === 'Mandible' && ['upperL','upperR','lowerL','lowerR'].every(k => a.fangs[k]?.name?.startsWith('Fang_')),
+        jawRest: Math.abs(a.jaw.rotation.x - SKULL_TUNING.jawRest) < 1e-6, // 0.24 since the fang readability pass (plan said 0.14)
+        dotted: mid > 0.12 && mid < 0.6,
+        transparentBg: corner === 0,
+        pulseGrows: pulsed > mid,
+        chromeSolid: cover(chrome, 270, 345, 60, 60) > 0.9,
+        chromeRed: red > 50,
+        lensOffSkipsChrome: callsOff <= 10,        // 8 meshes in one scene pass + the dot pass + the composite
+        png: (await a.toImage()).type === 'image/png',
+      };
+    };
+  </script>
+</body>
+</html>
