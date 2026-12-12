@@ -1,12 +1,13 @@
 # Handoff: playground portfolio
 
-Last updated 12 Dec 2026. Branch `playground`, **not pushed** (pushing `main` deploys the live site; push only when Adam says so).
+Last updated 12 Dec 2026. Stage 3a work is on branch `claude/project-thread-9pryly` (made from `playground`, with `main` merged in so the newer Work card stays). Pushing `main` deploys the live site; push it only when Adam says so.
 
 ## Where things stand
 
 - Stage 1 (braille skull hero) and stage 2 (pinned project rail): built, reviewed by a fresh Opus subagent, fixes committed.
 - Adam tried it locally: "everything feels smooth".
-- Stages 3 to 7: not started.
+- Stage 3a (drag handles + measurement overlay): built in a cloud session on 12 Dec, reviewed once by a fresh Opus subagent, review fixes in commit 14a2b88. **Not yet seen in a browser** (the cloud session had none). A second review of 14a2b88 did not run (usage limit), so a fresh reviewer should look at it.
+- Stage 3b and stages 4 to 7: not started.
 - Not yet tested on a real phone.
 
 Preview: `python3 -m http.server 4000 --bind 127.0.0.1 --directory ~/Documents/adamafzainizam.github.io`, then http://127.0.0.1:4000/
@@ -19,7 +20,11 @@ Also fixed: a rail race where a strip click soon after a wheel notch could be dr
 
 ## Next up
 
-Site is live on `main` (pushed 12 Dec, lede now "i build stuff"). Stage 3 is specced and agreed: `docs/superpowers/specs/2026-12-12-stage3-handles-and-expressions.md` (3a handles + overlay, then 3b expressions; default stays angry with fangs). No stage 3 code yet. Work on `playground`; merging to `main` deploys.
+1. On the laptop, check out `claude/project-thread-9pryly`, run the node tests and the browser checks below (`handles-checks.js` is new), and look at it by hand: hover the skull, drag each handle, try Tab and arrow keys, try a phone width.
+2. Fix what that finds, then merge into `playground` (and later `main`, which deploys).
+3. Stage 3b (expressions) needs Blender, so it stays on the laptop.
+
+Stage 3a design: `docs/superpowers/specs/2026-12-12-stage3a-handles-design.md`, plan: `docs/superpowers/plans/2026-12-12-stage3a-handles.md`. Decisions: once the head is dragged it stops following the cursor until reset; the pose stays on release; Home resets one handle; Up/Right raise a value (Up opens the jaw); on phones the handles show faintly and lines/readouts wait for a touch.
 
 ## Continuing from a phone (checked 12 Dec, not yet tried)
 
@@ -49,15 +54,19 @@ Extra visuals, any stage: algorithmic-art.
 
 ## Code map
 
+- `assets/js/handles.js` the overlay (handles, lines, callouts, reset), loaded by hero.js once the skull is live. `handle-math.js` limits, drag maths, readouts and `layoutHandles()` (where every handle and callout goes, so nothing overlaps). Skull API gained `anchors()`, `fangLength`, `fangBaseMm`, `fangScale`, `setFangScale`, `jawRest`.
 - `assets/js/hero.js` input, motion, lazy load, fallback. `skull.js` + `skull-shaders.js` rendering (`SKULL_TUNING`). `rail.js` rail.
 - Plan for stages 1-2: `docs/superpowers/plans/2026-12-11-skull-hero-and-rail.md`. Deviations from it: jaw rest 0.24, yaw -0.3, longer fangs, three.js left unminified.
 
 ## Checks
 
+No browser needed: `node --test tools/check/*.test.mjs` (handle maths, anchors on the real model, and the layout across sizes and poses). Note `node --test tools/check/` does not work on Node 22.
+
 `playwright-cli run-code "$(cat tools/check/<file>.js)"` with the server running, in a fresh browser session each time.
 - `hero-checks.js`: the "live" and "touchTurn" results can read false only because software WebGL is slow.
 - `rail-checks.js`: `short: false` is expected (1280x640 is pinned on purpose); one ERR_FAILED is the deliberately blocked model.
 - `rail-regressions.js`: slow wheel, click during snap, resize keeps place, fit at laptop sizes.
+- `handles-checks.js`: stage 3a (hidden at rest, hover/focus show, each handle on top, drags, head hold, reset, keys, resize, context loss, reduced motion).
 - `tools/check/skull.html`: `window.runChecks()` for the renderer.
 
 ## Known minor issues
