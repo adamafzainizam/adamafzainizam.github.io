@@ -7,7 +7,7 @@ Agreed with Adam, 12 Dec 2026.
 - Overlay: **technical drawing** (dashed leaders, ticks, callouts) in the site's red/white, live readouts (mm, degrees).
 - On release: **the pose stays** (reset button). Stage 5 (save as PNG) exports whatever is left.
 - Touch: same handles, 44 px hit areas; the page still scrolls normally off the skull.
-- **Expressions** (planned): neutral by default; a picker for sad, angry (today's look), confused, suspicious (one brow raised), more later.
+- **Expressions** (planned): **angry with fangs by default, exactly as the site looks now** (changed from neutral, 12 Dec). A picker offers neutral, sad, confused, suspicious (one brow raised), more later.
 
 ## Expressions: approach
 The angry brow is baked into `skull.glb` by `furrow_brow()` (a weight function of x, y, z times drop/forward). Make it runtime instead:
@@ -20,4 +20,4 @@ Open: jaw and fang poses per expression (e.g. sad = jaw slightly lower)? Default
 
 ## Order
 3a handles + overlay (no model change) -> 3b expressions (model re-export + shader, Opus) -> reviewer per sub-stage.
-Public-site note: 3b changes the default look from angry to neutral.
+Public-site note: the default look does not change (angry, fangs). The GLB is exported neutral and the shader applies the angry preset on load, so 3b must be pixel-compared against the current hero before it ships.
