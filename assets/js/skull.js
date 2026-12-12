@@ -43,6 +43,39 @@ export const SKULL_TUNING = {
 };
 
 const T = SKULL_TUNING;
+
+// Points the stage 3a handles hang on, as [object, local point] so they follow the jaw, the fang scale and the
+// head turn. Chin: lowest Mandible vertex within 5 mm of the midline. Crown: highest Skull vertex. Hinge: the
+// Mandible origin (on the condyle axis). Fangs: gum = origin, tip = the vertex furthest from the gumline.
+export function findAnchors(head) {
+  head.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), w = new THREE.Vector3();
+  const pick = (obj, better) => {
+    const pos = obj.geometry.attributes.position;
+    let best = null, bestScore = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const s = better(v, w.copy(v).applyMatrix4(obj.matrixWorld));
+      if (s < bestScore) { bestScore = s; best = v.clone(); }
+    }
+    return best;
+  };
+  const jaw = head.getObjectByName('Mandible'), skull = head.getObjectByName('Skull');
+  const out = {
+    chin: [jaw, pick(jaw, (_, wp) => (Math.abs(wp.x) < 0.005 ? wp.y : Infinity))],
+    crown: [skull, pick(skull, (_, wp) => -wp.y)],
+    hinge: [jaw, new THREE.Vector3()],
+    centre: [head, new THREE.Vector3()],
+    fangs: {},
+  };
+  for (const [key, name] of [['upperL', 'Fang_UL'], ['upperR', 'Fang_UR'], ['lowerL', 'Fang_LL'], ['lowerR', 'Fang_LR']]) {
+    const obj = head.getObjectByName(name);
+    if (!obj) continue;
+    const upper = key.startsWith('upper');
+    out.fangs[key] = { obj, gum: new THREE.Vector3(), tip: pick(obj, lp => (upper ? lp.y : -lp.y)) };
+  }
+  return out;
+}
 const LUM_CLEAR = new THREE.Color().setRGB(0, 0, 2, THREE.LinearSRGBColorSpace);
 const srgb = rgb => new THREE.Vector3(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
 
@@ -108,6 +141,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     }
   }
   aoSamples.sort((a, b) => a - b);
+  const anchorPts = findAnchors(head); // at the jaw rest pose, after centring (local points don't care)
   const aoRef = aoSamples.length ? Math.max(aoSamples[Math.floor(aoSamples.length * 0.92)], 0.05) : 1;
 
   // Materials.
@@ -350,6 +384,24 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('toBlob failed'))), 'image/png'));
   }
 
+  // Screen positions (CSS px in the canvas) of the handle anchors, for the current pose and size.
+  const proj = new THREE.Vector3();
+  const toScreen = ([obj, p]) => {
+    proj.copy(p);
+    obj.localToWorld(proj).project(camera);
+    return { x: (proj.x + 1) / 2 * cssW, y: (1 - proj.y) / 2 * cssH };
+  };
+  function anchors() {
+    frame(cssW, cssH);
+    root.updateMatrixWorld(true);
+    const out = {};
+    for (const k of ['centre', 'crown', 'chin', 'hinge']) out[k] = toScreen(anchorPts[k]);
+    out.fangs = {};
+    for (const [k, f] of Object.entries(anchorPts.fangs)) out.fangs[k] = { gum: toScreen([f.obj, f.gum]), tip: toScreen([f.obj, f.tip]) };
+    return out;
+  }
+  const fangBaseMm = key => Math.abs(anchorPts.fangs[key]?.tip.y ?? 0) * 1000;
+
   const lost = e => { onContextLost?.(e); };
   canvas.addEventListener('webglcontextlost', lost);
 
@@ -357,6 +409,12 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
 
   return {
     renderer, head, jaw, fangs,
+    jawRest: T.jawRest,
+    anchors,
+    fangBaseMm,
+    fangLength(key) { return fangBaseMm(key) * (fangs[key]?.scale.y ?? 1); },
+    fangScale(key) { return fangs[key]?.scale.y ?? 1; },
+    setFangScale(key, s) { if (fangs[key]) fangs[key].scale.y = s; },
     setRotation(yaw, pitch) { head.rotation.y = yaw; head.rotation.x = pitch; },
     setLens(x, y, strength) { lens.set(x, y, Math.min(1, Math.max(0, strength))); },
     pulse(amount) {
