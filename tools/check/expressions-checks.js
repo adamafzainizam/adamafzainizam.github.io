@@ -15,11 +15,11 @@ async page => {
   // fraction of pixels that differ between two renders, measured with the head held still
   const shot = () => ev(async () => {
     const api = await (await import('/assets/js/hero.js')).skullReady;
-    api.setRotation(0, 0); api.setLens(0, 0, 0);
+    api.setRotation(0, 0);
     const b = await createImageBitmap(await api.toImage({ width: 480, height: 600 }));
     const x = new OffscreenCanvas(480, 600).getContext('2d'); x.drawImage(b, 0, 0);
     const d = x.getImageData(0, 0, 480, 600).data, on = [];
-    for (let i = 3; i < d.length; i += 4) on.push(d[i] > 60 ? 1 : 0);
+    for (let i = 3; i < d.length; i += 4) on.push(d[i - 2] >> 5);
     return on.join('');
   });
   const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n / a.length; };

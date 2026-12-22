@@ -4,6 +4,8 @@ Last updated 23 Dec 2026. Stage 3b (expressions) is merged into `playground` and
 
 ## Where things stand
 
+- **Chrome skull (23 Dec), on `t3/continue-work` only, waiting for Adam's OK:** the braille-dot shader and the cursor lens are gone; the whole skull is chrome. Studio panels: `makeEnvScene()` in `skull.js`; fangs and teeth: `PARTS`; the rest: `SKULL_TUNING`. `lowerQuality()` drops detail when frames stay over 42 ms (no GPU). `api.pulse()` now brightens the chrome (beat pad hook); `api.setLens` is gone; `toImage` takes only width and height. The page's background dot field is unchanged. Older notes about dots, `cell` or the lens describe the previous look (still on `main`).
+
 - Stage 1 (braille skull hero), stage 2 (pinned project rail) and stage 3a (drag handles + measurement overlay): built and live.
 - Browser checks run on the laptop on 13 Dec. Fixed then: hidden handle labels widening the page after a narrow resize.
 - Work section: one rail of six (draftdrill, Ohrin, applicable, NiMana, GMI Prospect, Campus Marketplace), each labelled web, ai or mobile. Below 75rem the strip is three per row. Subsections per field were considered and turned down; revisit with three solid AI projects.
@@ -16,7 +18,7 @@ Preview: `python3 -m http.server 4000 --bind 127.0.0.1 --directory ~/Documents/a
 
 ## Fangs: fixed (12 Dec)
 
-Lowers moved onto the measured canine (18 deg), old canines carved into the fangs, roots flared into the bone (`carve()`, `eminence()` in `site_skull.py`). GLB contract passes (1.17 MB), skull-still.png regenerated. Adam has not yet looked at it live. Keep the four `Fang_*` objects with origins at the gumline (stage 3 drags them).
+Lowers moved onto the measured canine (18 deg), old canines carved into the fangs, roots flared into the bone (`carve()`, `eminence()` in `site_skull.py`). GLB contract passes (1.17 MB), the still regenerated (now `skull-still.webp`). Adam has not yet looked at it live. Keep the four `Fang_*` objects with origins at the gumline (stage 3 drags them).
 
 Also fixed: a rail race where a strip click soon after a wheel notch could be dragged back by a leftover snap timer (`jumping` guard in `rail.js`).
 
