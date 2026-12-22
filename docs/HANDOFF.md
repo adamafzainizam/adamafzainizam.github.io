@@ -1,8 +1,10 @@
 # Handoff: playground portfolio
 
-Last updated 23 Dec 2026. Stage 3b (expressions) is merged into `playground` and `main` locally, not pushed yet. Stage 3a and the six-project rail are live. Pushing `main` deploys the live site; push it only when Adam says so.
+Last updated 23 Dec 2026. Stage 3b (expressions) and the all-chrome skull are merged into `playground` and `main` and live. Pushing `main` deploys the live site; push it only when Adam says so.
 
 ## Where things stand
+
+- **Chrome skull (23 Dec), live:** the braille-dot shader and the cursor lens are gone; the whole skull is chrome. Studio panels: `makeEnvScene()` in `skull.js`; the rest: `SKULL_TUNING`. Bone, teeth and fangs all share one chrome (Adam's choice). `lowerQuality()` drops detail when frames stay over 42 ms (no GPU). `api.pulse()` now brightens the chrome (beat pad hook); `api.setLens` is gone; `toImage` takes only width and height. The page's background dot field stays and now also responds to the cursor over the skull. Older notes about dots, `cell` or the lens describe the previous look.
 
 - Stage 1 (braille skull hero), stage 2 (pinned project rail) and stage 3a (drag handles + measurement overlay): built and live.
 - Browser checks run on the laptop on 13 Dec. Fixed then: hidden handle labels widening the page after a narrow resize.
@@ -16,13 +18,13 @@ Preview: `python3 -m http.server 4000 --bind 127.0.0.1 --directory ~/Documents/a
 
 ## Fangs: fixed (12 Dec)
 
-Lowers moved onto the measured canine (18 deg), old canines carved into the fangs, roots flared into the bone (`carve()`, `eminence()` in `site_skull.py`). GLB contract passes (1.17 MB), skull-still.png regenerated. Adam has not yet looked at it live. Keep the four `Fang_*` objects with origins at the gumline (stage 3 drags them).
+Lowers moved onto the measured canine (18 deg), old canines carved into the fangs, roots flared into the bone (`carve()`, `eminence()` in `site_skull.py`). GLB contract passes (1.17 MB), the still regenerated (now `skull-still.webp`). Adam has not yet looked at it live. Keep the four `Fang_*` objects with origins at the gumline (stage 3 drags them).
 
 Also fixed: a rail race where a strip click soon after a wheel notch could be dragged back by a leftover snap timer (`jumping` guard in `rail.js`).
 
 ## Next up
 
-1. Push `main` when Adam says so. Then stage 4 (beat pad): short design chat first.
+1. Stage 4 (beat pad). Proposed to Adam, not yet agreed: 4 rows (kick, snare, hat, bass) by 16 steps, about 140 bpm, all Web Audio; skull pulses on the kick and the jaw snaps on the snare (unless posed); its own strip right below the hero, with a pattern already filled in.
 
 Stage 3a design: `docs/superpowers/specs/2026-12-12-stage3a-handles-design.md`, plan: `docs/superpowers/plans/2026-12-12-stage3a-handles.md`. Decisions: once the head is dragged it stops following the cursor until reset; the pose stays on release; Home resets one handle; Up/Right raise a value (Up opens the jaw); on phones the handles show faintly and lines/readouts wait for a touch.
 
@@ -60,7 +62,7 @@ Extra visuals, any stage: algorithmic-art.
 
 ## Checks
 
-Run the browser checks one at a time: software WebGL is slow (about 10 fps), and several at once can make timed checks fail.
+Run the browser checks one at a time: software WebGL is slow with the chrome skull, and timed checks can fail. The reliable way is the real GPU: `playwright-cli open --config=tools/check/gpu.json`.
 
 No browser needed: `node --test tools/check/*.test.mjs` (handle maths, anchors on the real model, and the layout across sizes and poses). Note `node --test tools/check/` does not work on Node 22.
 
@@ -75,7 +77,7 @@ No browser needed: `node --test tools/check/*.test.mjs` (handle maths, anchors o
 
 ## Known minor issues
 
-- For about ten minutes after stage 3b deploys, a recent visitor's cached files can mix with new ones (angry brow applied twice, or the still image only). It clears by itself.
+- For about ten minutes after the 23 Dec deploy, a recent visitor's cached files can mix with new ones (angry brow applied twice, or the still image only). It clears by itself.
 - Browser Back to `#p-ohrin` can land about 100px low.
 - Very wide screens (1920+) have side gutters from the old `.wrap` max-width.
 - The 1.17 MB model could be decimated further for phones.

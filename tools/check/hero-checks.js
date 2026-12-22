@@ -15,8 +15,6 @@ async page => {
   await page.mouse.move(5, 450); await wait(1500); const a = await rotY();
   await page.mouse.move(1435, 450); await wait(1500); const b = await rotY();
   out.follow = b - a > 0.5; out.followDelta = +(b - a).toFixed(2);
-  await page.mouse.move(1100, 420); await wait(900);
-  await page.screenshot({ path: 'v-lens.png' });
   await wait(3500); const c = await rotY(); await wait(500); out.idle = Math.abs(await rotY() - c) > 0.001;
   const frames = () => ev(async () => (await (await import('/assets/js/hero.js')).skullReady).renderer.info.render.frame);
   await ev(() => document.querySelector('#contact').scrollIntoView({ behavior: 'instant' })); await wait(500);
@@ -40,10 +38,6 @@ async page => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto(url); await waitLive(); await wait(600);
   await page.mouse.move(5, 450); await wait(500); const r1 = await rotY(); await page.mouse.move(1435, 450); await wait(500);
   out.reducedStill = Math.abs(r1 + 0.3) < 1e-6 && Math.abs(await rotY() + 0.3) < 1e-6;
-  const box = await ev(() => { const r = document.querySelector('.skull-view').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
-  const s1 = await page.screenshot({ clip: box });
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await wait(500);
-  out.reducedLens = !s1.equals(await page.screenshot({ clip: box }));
   out.consoleCleanSoFar = errors.length === 0;
   // context loss
   await ev(async () => (await (await import('/assets/js/hero.js')).skullReady).renderer.getContext().getExtension('WEBGL_lose_context').loseContext());

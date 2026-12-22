@@ -399,8 +399,8 @@
             </div>
           </div>
           <div class="skull-stage" id="skull-stage" style="--i:5">
-            <div class="skull-view" role="img" aria-label="a skull drawn in braille dots, with vampire fangs and an angry brow">
-              <img class="skull-still" src="/assets/site/skull-still.png" width="960" height="1200" alt="" decoding="async">
+            <div class="skull-view" role="img" aria-label="a chrome skull with vampire fangs and an angry brow">
+              <img class="skull-still" src="/assets/site/skull-still.webp" width="960" height="1200" alt="" decoding="async">
             </div>
             <div class="skull-foot">
               <fieldset class="skull-faces" aria-label="expression">
@@ -710,7 +710,10 @@
         window.addEventListener("resize", function () { size(); draw(); });
         window.addEventListener("scroll", function () { sy = window.scrollY; if (reduce) draw(); }, { passive: true });
         if (reduce) return;
-        window.addEventListener("pointermove", function (e) { if (e.target.closest && e.target.closest("#skull-stage")) { tx = ty = mx = my = -9999; return; } tx = e.clientX; ty = e.clientY; if (mx < -999) { mx = tx; my = ty; } }, { passive: true });
+        window.addEventListener("pointermove", function (e) { tx = e.clientX; ty = e.clientY; if (mx < -999) { mx = tx; my = ty; } }, { passive: true });
+        ["pointerup", "pointercancel"].forEach(function (t) { // a lifted finger leaves no glow behind
+          window.addEventListener(t, function (e) { if (e.pointerType === "touch") tx = ty = mx = my = -9999; }, { passive: true });
+        });
         window.addEventListener("pointerleave", function () { tx = ty = -9999; mx = my = -9999; });
         (function loop() { mx += (tx - mx) * 0.18; my += (ty - my) * 0.18; draw(); requestAnimationFrame(loop); })();
       })();
