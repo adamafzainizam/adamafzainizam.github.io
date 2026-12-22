@@ -13,7 +13,7 @@ Last updated 23 Dec 2026. Stage 3b (expressions), the all-chrome skull and stage
 - Panel images for applicable (real `claims_check.py` output) and GMI Prospect (three screenshots from its public repo) were generated; `object-fit: contain` on #0a0e16.
 - `handlesInsideView` used to fail now and then: the browser reports a 44 px handle as 43.99994. The check now allows for it. `live` in `hero-checks.js` reads false.
 - Stage 3b (expressions): built, Adam is happy with it (not yet seen on a phone). Picker under the skull: angry (default), neutral, sad, confused, suspicious. The GLB brow is now neutral and the vertex shader moves it (`BROW` in `skull-shaders.js`; presets in `expressions.js`, in mm). Angry matches the old baked model: positions within 0.11 mm, about 1% of drawn pixels differ (normals). Jaw and fangs do not change with the expression, and reset also goes back to angry. A face alone does not show the reset button.
-- Stages 5 to 7: not started. Adam checked the five-project version on a phone: looks good (GMI Prospect not yet seen on one). Stage 3a's review-fix commit has not had a second review.
+- Stage 5 (save as PNG): shelved by Adam, 23 Dec; nobody would really use it. Stages 6 and 7: not started. Adam checked the five-project version on a phone: looks good (GMI Prospect not yet seen on one). Stage 3a's review-fix commit has not had a second review.
 
 Preview: `python3 -m http.server 4000 --bind 127.0.0.1 --directory ~/Documents/adamafzainizam.github.io`, then http://127.0.0.1:4000/
 
@@ -25,7 +25,7 @@ Also fixed: a rail race where a strip click soon after a wheel notch could be dr
 
 ## Next up
 
-1. Stage 5 (save as PNG). Design chat with Adam first.
+1. Stage 6 (chrome shards) or 7 (blueprint mode), Adam to pick. Design chat first.
 
 Stage 3a design: `docs/superpowers/specs/2026-12-12-stage3a-handles-design.md`, plan: `docs/superpowers/plans/2026-12-12-stage3a-handles.md`. Decisions: once the head is dragged it stops following the cursor until reset; the pose stays on release; Home resets one handle; Up/Right raise a value (Up opens the jaw); on phones the handles show faintly and lines/readouts wait for a touch.
 
@@ -41,7 +41,7 @@ Each gets a short design chat and Adam's OK before building.
 
 3. **Drag handles and measurement overlay.** Handles on jaw and fangs with live readouts; overlay like a technical drawing (dashed lines, ticks, callouts). Hooks: `api.jaw` (rotation.x, rest 0.24, positive opens), `api.fangs.{upperL,upperR,lowerL,lowerR}`. Skills: threejs-interaction, apple-design (drag and spring feel), img2threejs only if modelling from a reference image.
 4. **Beat pad.** Done, see above.
-5. **Save as PNG.** Export whatever the visitor made of the skull. Hook: `api.toImage({width, height, chrome})`.
+5. **Save as PNG.** Shelved, see above. Do not build unless Adam brings it back.
 6. **Chrome shards.** Orbit the skull, one per project; clicking jumps to it. Hook: `jumpTo(index | id)` from `assets/js/rail.js`. Skills: threejs-interaction, apple-design.
 7. **Blueprint mode.** A toggle that redraws the whole site as a technical drawing.
 
