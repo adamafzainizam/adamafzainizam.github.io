@@ -69,6 +69,20 @@ async page => {
   await click('play');
   await ev(() => document.querySelector('#contact').scrollIntoView({ behavior: 'instant' })); await wait(500);
   out.stopsOutOfSight = !(await state()).playing;
+  // play pressed with the pads still below the screen: leaving must stop it too
+  await ev(() => scrollTo({ top: document.querySelector('.beat-view').getBoundingClientRect().top + scrollY - innerHeight - 5, behavior: 'instant' })); await wait(300);
+  await click('play'); await wait(300); const early = (await state()).playing;
+  await ev(() => scrollTo({ top: 0, behavior: 'instant' })); await wait(500);
+  out.stopsEvenIfPadsNeverSeen = early && !(await state()).playing;
+  await open();
+  await ev(() => document.querySelector('[data-beat-key="faster"]').focus());
+  for (let i = 0; i < 10; i++) await page.keyboard.press('Enter');
+  out.focusKeptAtLimit = (await state()).bpm === 180 && await ev(() => document.activeElement.dataset.beatKey === 'faster' && document.activeElement.getAttribute('aria-disabled') === 'true');
+  // stop and play again at once: nothing from the old run is left, the new one runs
+  await click('play'); await wait(400);
+  await ev(() => { const b = document.querySelector('[data-beat-key="play"]'); b.click(); b.click(); }); await wait(400);
+  out.restarts = (await state()).playing;
+  await click('play');
   await open(); await click('clear');
   out.clears = Object.values((await state()).pattern).every(r => !r.some(Boolean));
   const word = () => ev(() => document.querySelector('[data-beat-key="clear"]').textContent);

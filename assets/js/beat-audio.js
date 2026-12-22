@@ -68,6 +68,7 @@ export function makeKit(ctx, out) {
 export function makeSequencer({ pattern, bpm }) {
   let ctx = null, kit = null, timer = 0, next = 0, step = 0, queue = [];
   const schedule = () => {
+    while (next < ctx.currentTime - 0.02) { next += stepSeconds(bpm()); step = (step + 1) % STEPS; } // after a stall, skip what was missed
     while (next < ctx.currentTime + LOOKAHEAD) {
       const p = pattern(), hits = TRACKS.filter(t => p[t][step]);
       for (const t of hits) kit.hit(t, next, step);
@@ -90,8 +91,6 @@ export function makeSequencer({ pattern, bpm }) {
       timer = -1; // starting: a second press before resume() settles must be able to stop it
       await ctx.resume();
       if (timer !== -1) return;
-      kit.level.gain.cancelScheduledValues(ctx.currentTime);
-      kit.level.gain.setTargetAtTime(LEVEL, ctx.currentTime, 0.005);
       next = ctx.currentTime + 0.06; step = 0; queue = [];
       schedule();
       timer = setInterval(schedule, TICK);
@@ -100,13 +99,15 @@ export function makeSequencer({ pattern, bpm }) {
       if (!timer) return;
       if (timer !== -1) clearInterval(timer);
       timer = 0; queue = [];
-      kit.level.gain.setTargetAtTime(0, ctx.currentTime, 0.015); // also silences what is already scheduled
+      // Fade this kit out with whatever it still has scheduled, and start clean on a new one.
+      const old = kit.level;
+      old.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+      setTimeout(() => old.disconnect(), 200);
+      kit = makeKit(ctx, ctx.destination);
     },
     // One sound now, for pressing a drum key; only once the visitor has asked for sound.
     preview(track) {
-      if (!ctx || timer) return;
-      kit.level.gain.cancelScheduledValues(ctx.currentTime);
-      kit.level.gain.setTargetAtTime(LEVEL, ctx.currentTime, 0.005);
+      if (ctx?.state !== 'running' || timer) return;
       kit.hit(track, ctx.currentTime + 0.02, 0);
     },
     // Steps that have been heard since the last call.

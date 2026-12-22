@@ -23,8 +23,9 @@ function sync() {
   for (const p of PADS) buttons[p.id].setAttribute('aria-pressed', String(isOn(p)));
   control.play.textContent = seq.playing ? 'stop' : 'play';
   control.clear.textContent = cleared ? 'undo' : 'clear';
-  control.slower.disabled = bpm <= BPM.min;
-  control.faster.disabled = bpm >= BPM.max;
+  // aria-disabled, not disabled, so the button keeps the keyboard's focus at the limit
+  control.slower.setAttribute('aria-disabled', String(bpm <= BPM.min));
+  control.faster.setAttribute('aria-disabled', String(bpm >= BPM.max));
   bpmText.textContent = `${bpm} bpm`;
   pad3d?.wake();
 }
@@ -40,7 +41,7 @@ function clear() {
   else if (PADS.some(isOn)) { cleared = pattern; pattern = emptyPattern(); }
   sync();
 }
-// A mouse or pen sets the pad as it goes down and paints the same on every pad it is dragged over. A finger toggles
+// A mouse sets the pad as it goes down and paints the same on every pad it is dragged over. A finger or pen toggles
 // on release, because it may be starting a scroll. Keys and screen readers arrive as a plain click.
 let paint = null, byPointer = false;
 addEventListener('pointerup', () => { paint = null; pad3d?.press(null); setTimeout(() => { byPointer = false; }); });
@@ -49,6 +50,7 @@ function stop() { seq.stop(); showStep(-1, []); sync(); }
 function play() {
   if (seq.playing) { stop(); return; }
   seq.play().then(sync, () => { seq.stop(); sync(); });
+  sync();
   follow();
 }
 
@@ -105,7 +107,7 @@ function buildButtons() {
     b.addEventListener('pointerdown', e => {
       if (e.button) return;
       pad3d?.press(p.id);
-      if (e.pointerType === 'touch') return;
+      if (e.pointerType !== 'mouse') return;
       byPointer = true;
       paint = !isOn(p);
       set(p, paint);
@@ -120,6 +122,7 @@ function buildButtons() {
     b.addEventListener('pointerenter', e => {
       if (e.pointerType === 'touch') return;
       pad3d?.point(p.id, true);
+      if (!(e.buttons & 1)) paint = null; // let go somewhere we were not told about
       if (paint !== null) { pad3d?.press(p.id); set(p, paint); }
     });
     b.addEventListener('pointerleave', () => pad3d?.point(p.id, false));
@@ -282,7 +285,7 @@ function watch() {
     const seen = entries.at(-1).isIntersecting;
     pad3d?.visible(seen);
     if (!seen && seq.playing) stop();
-  }).observe(view);
+  }).observe(view.parentElement); // the controls too: play can be pressed before the pads are on screen
 }
 
 async function start() {

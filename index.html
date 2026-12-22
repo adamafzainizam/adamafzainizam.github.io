@@ -239,7 +239,7 @@
     .beat-controls [data-beat-key="clear"] { min-width: 5.5rem; }
     .beat-tempo { display: flex; align-items: center; }
     .beat-tempo .btn { width: 2.75rem; padding: 0; font-size: 1.25rem; }
-    .beat-tempo .btn:disabled { opacity: 0.4; cursor: default; }
+    .beat-tempo .btn[aria-disabled="true"] { opacity: 0.4; cursor: default; }
     .beat-bpm { min-width: 5.5rem; text-align: center; font: 700 0.9375rem/1 var(--pixel); font-variant-numeric: tabular-nums; }
     .beat-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem clamp(2rem, 4vw, 5rem); align-items: end; }
     /* Four beats of four, a wider gap between beats. The buttons are the layout; the canvas draws its pads from them. */
