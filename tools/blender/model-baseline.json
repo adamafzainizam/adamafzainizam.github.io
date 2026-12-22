@@ -37,7 +37,9 @@
         "y": 39.5,
         "z": 87.92
       }
-    }
+    },
+    "innerY": 37.25,
+    "frontZ": 96.34
   },
   "method": {
     "canineLen": "visible crown height (mm) at the canine site of each arch shell: rays toward the arch centre along the radial line at 27 deg (upper) / 18 deg (lower) from straight ahead, every 0.25 mm in height; the span where the teeth shell is hit before the bone; mean of left and right.",

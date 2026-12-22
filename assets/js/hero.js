@@ -2,6 +2,9 @@
 // All the drawing lives in skull.js; this file owns the DOM events and the frame loop.
 // Stage 3a: handles.js (loaded once the skull is live) can hold the head at a yaw; while held, the follow,
 // idle sway and touch turning stop until reset.
+// Stage 3b: the expression picker sets a target brow; the frame loop springs to it.
+
+import { EXPRESSIONS, DEFAULT_EXPRESSION, springFace, mountExpressions } from './expressions.js';
 
 const root = document.documentElement;
 const stage = document.getElementById('skull-stage');
@@ -53,6 +56,7 @@ async function start() {
   const canvas = document.createElement('canvas');
   canvas.className = 'skull-canvas';
   canvas.setAttribute('aria-hidden', 'true');
+  const stillLabel = view.getAttribute('aria-label'); // the still is always the default face
   let api, lost = false, handles = null;
   const fallBack = () => {
     lost = true;
@@ -60,6 +64,7 @@ async function start() {
     handles = null;
     canvas.remove();
     root.dataset.skull = 'still';
+    view.setAttribute('aria-label', stillLabel);
     try { api?.dispose(); } catch { /* the context is already gone */ }
   };
   try {
@@ -79,6 +84,8 @@ async function start() {
   let lastInput = -Infinity, last = 0, raf = 0, onScreen = true, queued = false;
   let touch = null;
   let held = null;    // a yaw from the head-turn handle, or null to follow the cursor
+  const brow = [...EXPRESSIONS[DEFAULT_EXPRESSION].brow], vBrow = brow.map(() => 0);
+  let tBrow = EXPRESSIONS[DEFAULT_EXPRESSION].brow;
   let grabbed = false; // a handle is being dragged: the head stops following meanwhile
 
   function size() {
@@ -87,6 +94,7 @@ async function start() {
   }
   function draw() {
     api.setRotation(yaw, pitch);
+    api.setBrow(brow);
     // Measured at draw time, so the lens stays under a still cursor while the page scrolls.
     const r = lens ? view.getBoundingClientRect() : null;
     api.setLens(r ? lensX - r.left : 0, r ? lensY - r.top : 0, lens);
@@ -120,10 +128,12 @@ async function start() {
     vPitch += (STIFFNESS * (tPitch - pitch) - DAMPING * vPitch) * dt;
     yaw += vYaw * dt;
     pitch += vPitch * dt;
+    springFace(brow, vBrow, tBrow, dt);
     lens += (lensTarget - lens) * (1 - Math.exp(-13 * dt));
     if (lens < 0.005 && !lensTarget) lens = 0;
     draw();
   }
+  function snapBrow() { for (let i = 0; i < brow.length; i++) { brow[i] = tBrow[i]; vBrow[i] = 0; } }
   function stop() { cancelAnimationFrame(raf); raf = 0; last = 0; }
   function sync() {
     if (lost) return stop();
@@ -171,7 +181,7 @@ async function start() {
 
   // Touch: a mostly horizontal drag turns the skull; anything else is left to the page scroll.
   stage.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || held !== null) return;
+    if (e.pointerType !== 'touch' || held !== null || e.target.closest('.skull-foot')) return; // not from the picker
     touch = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, turning: false };
   }, { passive: true });
   stage.addEventListener('pointermove', (e) => {
@@ -204,7 +214,7 @@ async function start() {
   document.addEventListener('visibilitychange', sync);
   reduceQuery.addEventListener('change', () => {
     reduced = reduceQuery.matches;
-    if (reduced) { yaw = tYaw = held ?? REST_YAW; pitch = tPitch = REST_PITCH; vYaw = vPitch = 0; drawOnce(); }
+    if (reduced) { yaw = tYaw = held ?? REST_YAW; pitch = tPitch = REST_PITCH; vYaw = vPitch = 0; snapBrow(); drawOnce(); }
     sync();
   });
 
@@ -233,6 +243,8 @@ async function start() {
       if (!raf) drawOnce(); // reduced motion, or the loop is paused
     },
   };
+  const picker = stage.querySelector('.skull-faces');
+  if (picker) pose.resetFace = mountExpressions({ picker, view, setFace(to) { if (to === tBrow) return; tBrow = to; if (reduced) snapBrow(); pose.redraw(); } });
   import('/assets/js/handles.js')
     .then(({ mountHandles }) => { if (!lost) handles = mountHandles({ stage, view, api, pose }); })
     .catch(() => { /* no handles; the skull still works */ });

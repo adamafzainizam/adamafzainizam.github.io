@@ -2,20 +2,65 @@
 // Pass 1 (LUM_*): the skull lit in greyscale into a small offscreen target.
 //   r = light, g = part (0 bone, 0.5 teeth, 1 fang), b = depth across the head's bounding sphere (0 near .. 1 far,
 //   background cleared to 2), a = coverage.
-// Chrome: a stock MeshStandardMaterial, rendered only inside the lens box (only while the lens is on).
+// Chrome: a stock MeshStandardMaterial (with BROW patched in for the skull itself), rendered only inside the lens box (only while the lens is on).
 // Dots (DOTS_FRAGMENT): one texel per braille dot, decides each dot from pass 1.
 // Composite (COMPOSITE_*): full screen, draws the 2x4 braille cells and blends the chrome in under the lens.
 
+// Stage 3b: the brow, moved in the vertex shader so expressions can change it. The GLB's brow is neutral.
+// Inner weights are the ones furrow_brow() in tools/blender/site_skull.py measures with; keep the two in step.
+// BROW_Y: height of the inner brow margin, BROW_Z: front of the brow (mm, Skull's own space, Y up, face to +Z).
+export const BROW_Y = 37.25;
+export const BROW_Z = 96.34;
+
+export const BROW = /* glsl */ `
+  uniform vec3 uBrowL;      // subject's left (+X): inner drop, inner forward, outer drop, mm
+  uniform vec3 uBrowR;
+
+  float browEase(float e0, float e1, float x) {
+    float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+    return t * t * t * (t * (6.0 * t - 15.0) + 10.0);
+  }
+  // How far a point (mm) moves.
+  vec3 browMove(vec3 p) {
+    float ax = abs(p.x), dy = p.y - BROW_Y;
+    float mid = browEase(0.0, 10.0, ax);
+    float inner = (1.0 - browEase(15.0, 31.0, ax)) * (0.4 + 0.6 * mid);
+    float outer = browEase(18.0, 34.0, ax) * (1.0 - browEase(42.0, 58.0, ax));
+    float high = dy < 0.0 ? browEase(-(16.0 + 10.0 * mid), -4.0, dy) : 1.0 - browEase(10.0, 38.0, dy);
+    float front = browEase(BROW_Z - 40.0, BROW_Z - 12.0, p.z);
+    vec3 amt = mix(uBrowR, uBrowL, browEase(-10.0, 10.0, p.x)); // the two sides meet softly on the midline
+    return high * front * vec3(0.0, -(amt.x * inner + amt.z * outer), amt.y * inner);
+  }
+  void applyBrow(inout vec3 pos, inout vec3 nrm) {
+    vec3 p = pos * 1000.0;
+    if (p.y < BROW_Y - 26.0 || p.y > BROW_Y + 38.0 || p.z < BROW_Z - 40.0) return;
+    vec3 m = browMove(p);
+    const float e = 0.25;
+    vec3 jx = vec3(1.0, 0.0, 0.0) + (browMove(p + vec3(e, 0.0, 0.0)) - m) / e;
+    vec3 jy = vec3(0.0, 1.0, 0.0) + (browMove(p + vec3(0.0, e, 0.0)) - m) / e;
+    vec3 jz = vec3(0.0, 0.0, 1.0) + (browMove(p + vec3(0.0, 0.0, e)) - m) / e;
+    nrm = normalize(cross(jy, jz) * nrm.x + cross(jz, jx) * nrm.y + cross(jx, jy) * nrm.z);
+    pos = (p + m) * 0.001;
+  }
+`.replaceAll('BROW_Y', BROW_Y.toFixed(2)).replaceAll('BROW_Z', BROW_Z.toFixed(2));
+
 export const LUM_VERTEX = /* glsl */ `
+  #ifdef HAS_BROW
+    ${BROW}
+  #endif
   varying vec3 vNormal;
   varying vec3 vViewPos;
   #ifdef HAS_AO
     varying float vAo;
   #endif
   void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vec3 pos = position, nrm = normal;
+    #ifdef HAS_BROW
+      applyBrow(pos, nrm);
+    #endif
+    vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     vViewPos = mv.xyz;
-    vNormal = normalMatrix * normal;
+    vNormal = normalMatrix * nrm;
     #ifdef HAS_AO
       vAo = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
     #endif

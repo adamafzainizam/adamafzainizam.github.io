@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { LUM_VERTEX, LUM_FRAGMENT, COMPOSITE_VERTEX, DOTS_FRAGMENT, COMPOSITE_FRAGMENT } from './skull-shaders.js';
+import { EXPRESSIONS, DEFAULT_EXPRESSION } from './expressions.js';
+import { BROW, LUM_VERTEX, LUM_FRAGMENT, COMPOSITE_VERTEX, DOTS_FRAGMENT, COMPOSITE_FRAGMENT } from './skull-shaders.js';
 
 // Tunables. Lengths are CSS px.
 export const SKULL_TUNING = {
@@ -173,15 +174,18 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     uDepthNear: { value: 0 },
     uDepthFar: { value: 1 },
   };
+  const browUniforms = { uBrowL: { value: new THREE.Vector3() }, uBrowR: { value: new THREE.Vector3() } };
+  const setBrow = mm => { browUniforms.uBrowL.value.fromArray(mm, 0); browUniforms.uBrowR.value.fromArray(mm, 3); };
+  setBrow(EXPRESSIONS[DEFAULT_EXPRESSION].brow);
   const lumMats = new Map();
-  const lumFor = (hasAo, boost, part) => {
-    const key = `${hasAo}|${boost}|${part}`;
+  const lumFor = (hasAo, boost, part, brow) => {
+    const key = `${hasAo}|${boost}|${part}|${brow}`;
     if (!lumMats.has(key)) {
       lumMats.set(key, new THREE.ShaderMaterial({
-        uniforms: { ...lumUniforms, uBoost: { value: boost }, uPart: { value: part } },
+        uniforms: { ...lumUniforms, ...browUniforms, uBoost: { value: boost }, uPart: { value: part } },
         vertexShader: LUM_VERTEX,
         fragmentShader: LUM_FRAGMENT,
-        defines: hasAo ? { HAS_AO: '' } : {},
+        defines: { ...(hasAo && { HAS_AO: '' }), ...(brow && { HAS_BROW: '' }) },
         vertexColors: hasAo,
         side: THREE.DoubleSide,
       }));
@@ -192,7 +196,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   for (const m of meshes) {
     originals.push(m.material);
     const isFang = m.name.startsWith('Fang_'), isTeeth = m.name.startsWith('Teeth_');
-    m.material = lumFor(!!m.geometry.attributes.color, isFang ? 1.5 : isTeeth ? 1.2 : 1.0, isFang ? 1 : isTeeth ? 0.5 : 0);
+    m.material = lumFor(!!m.geometry.attributes.color, isFang ? 1.5 : isTeeth ? 1.2 : 1.0, isFang ? 1 : isTeeth ? 0.5 : 0, m.name === 'Skull');
     m.frustumCulled = false;
   }
   for (const mat of originals) mat.dispose();
@@ -205,6 +209,16 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   const chromeMat = new THREE.MeshStandardMaterial({
     color: 0xe6ecf7, metalness: 1, roughness: T.chromeRoughness, envMap: envRT.texture, side: THREE.DoubleSide,
   });
+  // The skull's chrome needs the brow too, so the chrome pass swaps materials per mesh (no scene.overrideMaterial).
+  const chromeBrowMat = chromeMat.clone();
+  chromeBrowMat.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, browUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${BROW}`)
+      .replace('#include <beginnormal_vertex>', 'vec3 browPos = position, objectNormal = normal;\napplyBrow(browPos, objectNormal);')
+      .replace('#include <begin_vertex>', 'vec3 transformed = browPos;');
+  };
+  const swaps = meshes.map(m => [m, m.material, m.name === 'Skull' ? chromeBrowMat : chromeMat]);
 
   const scene = new THREE.Scene();
   scene.add(root);
@@ -316,9 +330,9 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
       camera.setViewOffset(Math.round(w * scale), Math.round(h * scale), cx, cy, cs, cs);
       renderer.setRenderTarget(chromeT);
       renderer.clear();
-      scene.overrideMaterial = chromeMat;
+      for (const [m, , chrome] of swaps) m.material = chrome;
       renderer.render(scene, camera);
-      scene.overrideMaterial = null;
+      for (const [m, lum] of swaps) m.material = lum;
       camera.clearViewOffset();
       renderer.setRenderTarget(null);
     }
@@ -432,6 +446,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     fangLength(key) { return fangMm(key, fangs[key]?.scale.y ?? 1); },
     fangScale(key) { return fangs[key]?.scale.y ?? 1; },
     setFangScale(key, s) { if (fangs[key]) fangs[key].scale.y = s; },
+    setBrow, // six amounts in mm, see expressions.js
     setRotation(yaw, pitch) { head.rotation.y = yaw; head.rotation.x = pitch; },
     setLens(x, y, strength) { lens.set(x, y, Math.min(1, Math.max(0, strength))); },
     pulse(amount) {
@@ -446,7 +461,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
       canvas.removeEventListener('webglcontextlost', lost);
       for (const m of meshes) m.geometry.dispose();
       for (const mat of lumMats.values()) mat.dispose();
-      chromeMat.dispose(); envRT.dispose(); composite.dispose(); dotsMat.dispose(); dotsRT.dispose(); quad.geometry.dispose();
+      chromeMat.dispose(); chromeBrowMat.dispose(); envRT.dispose(); composite.dispose(); dotsMat.dispose(); dotsRT.dispose(); quad.geometry.dispose();
       lumRT.dispose(); chromeRT?.dispose();
       renderer.dispose();
     },

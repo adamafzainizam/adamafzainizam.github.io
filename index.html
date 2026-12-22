@@ -169,11 +169,31 @@
     [data-skull="live"] .skull-still { opacity: 0; }
     [data-skull="live"] .skull-canvas { opacity: 1; }
     @media (prefers-reduced-motion: reduce) { .skull-still, .skull-canvas { transition: none; } }
-    .skull-credit { justify-self: end; max-width: 44ch; text-align: right; text-transform: none; font-weight: 400; font-size: 0.75rem; letter-spacing: 0.01em; line-height: 1.5; }
+    .skull-credit { flex: 1 1 0; margin: 0 0 0 auto; max-width: 44ch; text-align: right; text-transform: none; font-weight: 400; font-size: 0.75rem; letter-spacing: 0.01em; line-height: 1.5; }
     /* Stage 3a: drag handles and the measurement overlay (built by assets/js/handles.js). It shares the view's
        grid cell, ignores the pointer except on handles, and shows on hover, on focus, or while the skull is posed. */
     .skull-view, .skull-overlay { grid-area: 1 / 1; }
-    .skull-credit { grid-row: 2; }
+    .skull-foot { grid-row: 2; display: flex; align-items: end; gap: 0.75rem 1.5rem; }
+    /* Stage 3b: expression picker. Its room is kept while the skull loads, so nothing jumps; no live skull, no picker. */
+    .skull-faces { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 0.375rem 1rem; max-width: 11rem; margin: 0; padding: 0; border: 0; min-width: 0; visibility: hidden; }
+    [data-skull="live"] .skull-faces { visibility: visible; }
+    [data-skull="still"] .skull-faces { display: none; }
+    .skull-faces label { position: relative; display: inline-flex; align-items: center; min-height: 24px; font-size: 0.8125rem; line-height: 1; color: var(--ink-2); cursor: pointer; }
+    .skull-faces input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .skull-faces span { padding: 0.25rem 0; border-bottom: 2px solid transparent; transition: color 0.2s var(--ease), border-color 0.2s var(--ease); }
+    .skull-faces label:hover span { color: var(--ink); }
+    .skull-faces input:checked + span { color: var(--ink); border-color: var(--accent); }
+    .skull-faces input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+    @media (forced-colors: active) {
+      .skull-faces span { border-color: Canvas; }
+      .skull-faces input:checked + span { border-color: Highlight; }
+    }
+    @media (pointer: coarse) { .skull-faces label { min-height: 44px; min-width: 44px; } }
+    @media (max-width: 74.99rem) {
+      .skull-foot { flex-wrap: wrap; }
+      .skull-faces, .skull-credit { flex-basis: 100%; }
+      .skull-faces { max-width: none; }
+    }
     .skull-overlay { position: relative; min-height: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s var(--ease); }
     .skull-stage:hover .skull-overlay, .skull-overlay:has(:focus-visible), .skull-overlay[data-posed], .skull-overlay[data-active] { opacity: 1; }
     /* No hover (phones): the handles show faintly so people find them; lines and readouts wait for a touch. */
@@ -204,6 +224,8 @@
       .hero-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "stage" "sig"; grid-template-rows: auto; }
       .skull-stage { height: auto; grid-template-rows: auto auto; }
       .skull-view { aspect-ratio: 4 / 5; }
+      .skull-faces { gap: 0 1.25rem; }
+      .skull-faces label { min-height: 44px; min-width: 44px; font-size: 0.9375rem; }
       .sig-hero { width: min(100%, 22rem); }
     }
 
@@ -380,7 +402,16 @@
             <div class="skull-view" role="img" aria-label="a skull drawn in braille dots, with vampire fangs and an angry brow">
               <img class="skull-still" src="/assets/site/skull-still.png" width="960" height="1200" alt="" decoding="async">
             </div>
-            <p class="skull-credit tag">Skull and mandible adapted from "Visible Human Male Skull" (<a href="https://3d.nih.gov/entries/3DPX-012260">NIH 3D, 3DPX-012260</a>), from the NLM Visible Human Project, licensed CC BY. Modified.</p>
+            <div class="skull-foot">
+              <fieldset class="skull-faces" aria-label="expression">
+                <label><input type="radio" name="skull-face" value="angry" checked autocomplete="off"><span>angry</span></label>
+                <label><input type="radio" name="skull-face" value="neutral" autocomplete="off"><span>neutral</span></label>
+                <label><input type="radio" name="skull-face" value="sad" autocomplete="off"><span>sad</span></label>
+                <label><input type="radio" name="skull-face" value="confused" autocomplete="off"><span>confused</span></label>
+                <label><input type="radio" name="skull-face" value="suspicious" autocomplete="off"><span>suspicious</span></label>
+              </fieldset>
+              <p class="skull-credit tag">Skull and mandible adapted from "Visible Human Male Skull" (<a href="https://3d.nih.gov/entries/3DPX-012260">NIH 3D, 3DPX-012260</a>), from the NLM Visible Human Project, licensed CC BY. Modified.</p>
+            </div>
           </div>
           <div class="sig sig-s3bh sig-hero" aria-hidden="true"></div>
         </div>

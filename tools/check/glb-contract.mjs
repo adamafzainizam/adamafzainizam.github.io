@@ -15,14 +15,10 @@ const { MeshoptDecoder } = await import(`${NM}/examples/jsm/libs/meshopt_decoder
 const here = dirname(fileURLToPath(import.meta.url));
 const BASELINE = join(here, '..', 'blender', 'model-baseline.json');
 
-// Final-look thresholds (pushed past the plan's 2x / 6 mm because those read too
+// Final-look thresholds (pushed past the plan's 2x because those read too
 // subtle as braille dots; see model-baseline.json "look").
 const UPPER_RATIO = [2.8, 3.4];      // upper fang length / canineLenUpper
 const LOWER_RATIO = [0.5, 0.7];      // lower fang length / upper fang length
-const BROW_DROP_MIN = 7;             // mm, inner points down
-const BROW_FWD_MIN = 3;              // mm, inner points forward
-const BROW_LAT_MAX = 1;              // mm, lateral points move at most
-const BROW_LR_MAX = 1;               // mm, |left drop - right drop|
 
 const args = process.argv.slice(2);
 const file = args.find(a => !a.startsWith('--'));
@@ -197,21 +193,10 @@ if (final) {
   if (!base.brow) check('brow baseline present', false, 'model-baseline.json brow is null');
   else {
     const now = browPoints(nodes.Skull);
-    const bf = base.brow.before, af = base.brow.after;
-    const drop = k => bf[k].y - now[k].y, fwd = k => now[k].z - bf[k].z;
-    for (const k of ['L_in', 'R_in']) {
-      check(`brow ${k} lowered >= ${BROW_DROP_MIN} mm`, drop(k) >= BROW_DROP_MIN, `${drop(k).toFixed(2)}mm`);
-      check(`brow ${k} forward >= ${BROW_FWD_MIN} mm`, fwd(k) >= BROW_FWD_MIN, `${fwd(k).toFixed(2)}mm`);
-    }
-    for (const k of ['L_lat', 'R_lat']) {
-      const d = Math.hypot(drop(k), fwd(k));
-      check(`brow ${k} moved <= ${BROW_LAT_MAX} mm`, d <= BROW_LAT_MAX, `${d.toFixed(2)}mm`);
-    }
-    const lr = Math.abs(drop('L_in') - drop('R_in'));
-    check(`brow inner drops symmetric within ${BROW_LR_MAX} mm`, lr <= BROW_LR_MAX, `${lr.toFixed(2)}mm`);
-    const agree = Object.keys(af).every(k => Math.abs(af[k].y - now[k].y) <= 0.5 && Math.abs(af[k].z - now[k].z) <= 0.5);
-    check('GLB brow matches baseline "after" within 0.5 mm', agree,
-      Object.keys(af).map(k => `${k} ${now[k].y.toFixed(1)}/${now[k].z.toFixed(1)}`).join(' '));
+    const bf = base.brow.before;
+    const near = Object.keys(bf).every(k => Math.abs(bf[k].y - now[k].y) <= 0.5 && Math.abs(bf[k].z - now[k].z) <= 0.5);
+    check('GLB brow is neutral: matches baseline "before" within 0.5 mm', near,
+      Object.keys(bf).map(k => `${k} ${now[k].y.toFixed(1)}/${now[k].z.toFixed(1)}`).join(' '));
   }
 }
 

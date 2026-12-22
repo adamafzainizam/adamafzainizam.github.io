@@ -27,7 +27,7 @@ function make(tag, attrs, text) {
   return el;
 }
 
-// pose: { hold(yaw), release(), yaw(), held(), grab(on), redraw() } from hero.js.
+// pose: { hold(yaw), release(), yaw(), held(), grab(on), redraw(), resetFace?() } from hero.js.
 export function mountHandles({ stage, view, api, pose }) {
   const ids = ['jaw', ...FANGS.filter(k => api.fangs[k]), 'head'];
   const overlay = make('div', { class: 'skull-overlay', role: 'group', 'aria-label': 'pose the skull' });
@@ -200,6 +200,7 @@ export function mountHandles({ stage, view, api, pose }) {
   reset.addEventListener('click', () => {
     const hadFocus = document.activeElement === reset;
     for (const id of ids) resetOne(id);
+    pose.resetFace?.(); // the face alone doesn't count as posed, or the lines would stay up for it
     pose.redraw();
     if (hadFocus) parts.jaw.handle.focus({ preventScroll: true }); // the button hides itself
   });
