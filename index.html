@@ -710,7 +710,7 @@
         window.addEventListener("resize", function () { size(); draw(); });
         window.addEventListener("scroll", function () { sy = window.scrollY; if (reduce) draw(); }, { passive: true });
         if (reduce) return;
-        window.addEventListener("pointermove", function (e) { if (e.target.closest && e.target.closest("#skull-stage")) { tx = ty = mx = my = -9999; return; } tx = e.clientX; ty = e.clientY; if (mx < -999) { mx = tx; my = ty; } }, { passive: true });
+        window.addEventListener("pointermove", function (e) { tx = e.clientX; ty = e.clientY; if (mx < -999) { mx = tx; my = ty; } }, { passive: true });
         window.addEventListener("pointerleave", function () { tx = ty = -9999; mx = my = -9999; });
         (function loop() { mx += (tx - mx) * 0.18; my += (ty - my) * 0.18; draw(); requestAnimationFrame(loop); })();
       })();

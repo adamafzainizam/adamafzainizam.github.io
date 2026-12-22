@@ -28,11 +28,6 @@ export const SKULL_TUNING = {
 export const QUALITY = [{ pr: 2, samples: 4 }, { pr: 1, samples: 4 }, { pr: 1, samples: 0 }, { pr: 0.6, samples: 0 }];
 
 const T = SKULL_TUNING;
-// The fangs catch more light and glow a little, the ordinary teeth sit back, so the fangs read first.
-const PARTS = {
-  fang: { color: 0xffffff, roughness: 0.32, emissive: 0xaebbe0, emissiveIntensity: 0.22 },
-  teeth: { color: 0x7f889c, roughness: 0.24 },
-};
 
 // Points the stage 3a handles hang on, as [object, local point] so they follow the jaw, the fang scale and the
 // head turn. Chin: lowest Mandible vertex within 5 mm of the midline. Crown: highest Skull vertex. Hinge: the
@@ -163,11 +158,11 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   pmrem.dispose();
   // Chrome, with the brow moved on the skull and the baked occlusion on the parts that have it.
   const mats = new Map();
-  const chromeFor = (ao, part) => {
-    const key = `${ao}|${part}`, brow = part === 'skull';
+  const chromeFor = (ao, brow) => {
+    const key = `${ao}|${brow}`;
     if (!mats.has(key)) {
       const mat = new THREE.MeshStandardMaterial({
-        color: 0xe6ecf7, metalness: 1, roughness: T.roughness, ...PARTS[part], envMap: envRT.texture, vertexColors: ao, side: THREE.DoubleSide,
+        color: 0xe6ecf7, metalness: 1, roughness: T.roughness, envMap: envRT.texture, vertexColors: ao, side: THREE.DoubleSide,
       });
       mat.defines = { ...mat.defines, ...(brow && { HAS_BROW: '' }) }; // also keeps the two programs apart
       mat.onBeforeCompile = shader => {
@@ -192,7 +187,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   };
   const originals = new Set(meshes.map(m => m.material));
   for (const m of meshes) {
-    m.material = chromeFor(!!m.geometry.attributes.color, m.name === 'Skull' ? 'skull' : m.name.startsWith('Fang_') ? 'fang' : m.name.startsWith('Teeth_') ? 'teeth' : 'bone');
+    m.material = chromeFor(!!m.geometry.attributes.color, m.name === 'Skull');
     m.frustumCulled = false;
   }
   for (const mat of originals) mat.dispose();

@@ -4,7 +4,7 @@ Last updated 23 Dec 2026. Stage 3b (expressions) is merged into `playground` and
 
 ## Where things stand
 
-- **Chrome skull (23 Dec), on `t3/continue-work` only, waiting for Adam's OK:** the braille-dot shader and the cursor lens are gone; the whole skull is chrome. Studio panels: `makeEnvScene()` in `skull.js`; fangs and teeth: `PARTS`; the rest: `SKULL_TUNING`. `lowerQuality()` drops detail when frames stay over 42 ms (no GPU). `api.pulse()` now brightens the chrome (beat pad hook); `api.setLens` is gone; `toImage` takes only width and height. The page's background dot field is unchanged. Older notes about dots, `cell` or the lens describe the previous look (still on `main`).
+- **Chrome skull (23 Dec), on `t3/continue-work` only, waiting for Adam's OK:** the braille-dot shader and the cursor lens are gone; the whole skull is chrome. Studio panels: `makeEnvScene()` in `skull.js`; the rest: `SKULL_TUNING`. Bone, teeth and fangs all share one chrome (Adam's choice). `lowerQuality()` drops detail when frames stay over 42 ms (no GPU). `api.pulse()` now brightens the chrome (beat pad hook); `api.setLens` is gone; `toImage` takes only width and height. The page's background dot field is unchanged. Older notes about dots, `cell` or the lens describe the previous look (still on `main`).
 
 - Stage 1 (braille skull hero), stage 2 (pinned project rail) and stage 3a (drag handles + measurement overlay): built and live.
 - Browser checks run on the laptop on 13 Dec. Fixed then: hidden handle labels widening the page after a narrow resize.
