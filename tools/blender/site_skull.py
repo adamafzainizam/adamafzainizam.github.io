@@ -10,7 +10,8 @@ Run on the pristine work copy; it is never saved over:
 
 Stages:
   t2     clean, fangs at the measured canine size (no stretch), jaw rig, export
-  final  t2 plus the angry brow furrow and the stretched double vampire fangs
+  final  t2 plus the stretched double vampire fangs. The brow stays neutral: the angry furrow is
+         applied at runtime (see furrow_brow)
 
 Blender axes: Z up, face toward -Y, +X is the subject's left. Units: metres.
 The GLB is exported Y up, so three.js gets (x, y, z) = (X, Z, -Y).
@@ -193,8 +194,12 @@ def smoothstep(e0, e1, x):
     return t * t * t * (t * (6 * t - 15) + 10)    # smootherstep (C2)
 
 
-def furrow_brow(drop, fwd):
+def furrow_brow(drop, fwd, bake=False):
     """Pull the inner ends of the brow ridges down and forward into an angry V.
+
+    The site does this at runtime (BROW in assets/js/skull-shaders.js, same weights), so the
+    GLB ships with a neutral brow. By default this only measures: it applies the furrow, records
+    the brow points before and after, and puts the vertices back. bake=True keeps it.
 
     Weight = across(x) * height(z) * depth(y), all C2-smooth, symmetric in x.
     across: 1 for 9 <= |x| <= 15 mm, eases to 0 at |x| = 31 mm (lateral ends stay)
@@ -213,6 +218,7 @@ def furrow_brow(drop, fwd):
     zin = np.mean([before['R_in']['y'], before['L_in']['y']]) * MM
     yfront = -np.mean([before['R_in']['z'], before['L_in']['z']]) * MM
     v = verts_np(sk)
+    neutral = v.copy()
     ax = np.abs(v[:, 0])
     mid = smoothstep(0.0, 10 * MM, ax)                 # 0 on the midline, 1 from 10 mm out
     wx = (1 - smoothstep(15 * MM, 31 * MM, ax)) * (0.4 + 0.6 * mid)
@@ -229,7 +235,11 @@ def furrow_brow(drop, fwd):
     nm1 = nonmanifold(sk)
     assert nm0 == nm1, (nm0, nm1)
     log('brow before', before); log('brow after', after); log('nonmanifold', nm0, nm1)
-    return {'before': before, 'after': after}
+    log('brow weight constants (mm): inner margin', round(zin * 1000, 4), 'front', round(-yfront * 1000, 4))
+    if not bake:
+        set_verts_np(sk, neutral)
+    # innerY, frontZ: three.js axes, repeated as BROW_Y / BROW_Z in assets/js/skull-shaders.js
+    return {'before': before, 'after': after, 'innerY': round(float(zin) * 1000, 4), 'frontZ': round(float(-yfront) * 1000, 4)}
 
 
 # ---------------------------------------------------------------- fangs
