@@ -20,8 +20,9 @@ const SLEEP_AFTER = 15000;  // phones stop the idle sway after this, to save bat
 const TOUCH_RANGE = 1;      // radians either side of the base pose, so a drag never shows the back
 const STIFFNESS = 70;
 const DAMPING = 10;
-const SLOW_FRAME = 42;      // ms; above the 33 of the idle sway and of phones in low-power mode
+const SLOW_FRAME = 42;      // ms between frames; above the 33 of phones in low-power mode
 const SLOW_LIMIT = 8;       // this many more slow frames than good ones lowers the detail a step
+const STEP_GAP = 2000;      // ms between steps, so one short stall doesn't cost all the detail
 const clamp = (v) => Math.max(-1, Math.min(1, v));
 
 let done;
@@ -83,7 +84,7 @@ async function start() {
   let vYaw = 0, vPitch = 0, tYaw = yaw, tPitch = pitch;
   let wokeAt = performance.now(), asleep = false;
   let lastInput = -Infinity, last = 0, raf = 0, onScreen = true, queued = false;
-  let touch = null, slow = 0;
+  let touch = null, slow = 0, tick = 0, steppedAt = 0;
   let held = null;    // a yaw from the head-turn handle, or null to follow the cursor
   const brow = [...EXPRESSIONS[DEFAULT_EXPRESSION].brow], vBrow = brow.map(() => 0);
   let tBrow = EXPRESSIONS[DEFAULT_EXPRESSION].brow;
@@ -107,13 +108,15 @@ async function start() {
   }
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    // Every browser frame counts, also the ones the idle sway skips below, so the refresh rate doesn't matter.
+    if (tick) slow = now - tick > SLOW_FRAME ? slow + 1 : Math.max(0, slow - 1);
+    tick = now;
+    if (slow >= SLOW_LIMIT && now - steppedAt > STEP_GAP) { slow = 0; steppedAt = now; api.lowerQuality(); }
     const idle = !touch && !grabbed && now - lastInput > IDLE_AFTER;
     if (idle) {
       if (coarseQuery.matches && now - Math.max(lastInput, wokeAt) > SLEEP_AFTER) { asleep = true; return stop(); }
       if (last && now - last < 31) return; // the slow sway only needs 30 fps
     }
-    if (last) slow = now - last > SLOW_FRAME ? slow + 1 : Math.max(0, slow - 1);
-    if (slow >= SLOW_LIMIT) { slow = 0; api.lowerQuality(); }
     const dt = Math.min((now - (last || now)) / 1000, 1 / 30);
     last = now;
     if (held !== null) {
@@ -132,7 +135,7 @@ async function start() {
     draw();
   }
   function snapBrow() { for (let i = 0; i < brow.length; i++) { brow[i] = tBrow[i]; vBrow[i] = 0; } }
-  function stop() { cancelAnimationFrame(raf); raf = 0; last = 0; }
+  function stop() { cancelAnimationFrame(raf); raf = 0; last = tick = 0; }
   function sync() {
     if (lost) return stop();
     const run = !reduced && !asleep && onScreen && document.visibilityState === 'visible';

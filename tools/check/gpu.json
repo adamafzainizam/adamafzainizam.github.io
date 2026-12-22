@@ -1,0 +1,1 @@
+{"browser":{"browserName":"chromium","launchOptions":{"channel":"chrome","headless":true,"args":["--use-angle=gl-egl","--enable-gpu","--ignore-gpu-blocklist"]},"contextOptions":{"deviceScaleFactor":1}}}

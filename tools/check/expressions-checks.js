@@ -58,16 +58,21 @@ async page => {
   }
   out.touchSize = await ev(() => [...document.querySelectorAll('.skull-faces label')].every(l => { const r = l.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }));
 
-  // a sideways touch that starts on the picker is not a head turn
-  out.pickerTouchNoTurn = await ev(async () => {
-    const api = await (await import('/assets/js/hero.js')).skullReady, l = document.querySelector('.skull-faces label');
-    const y0 = api.head.rotation.y, r = l.getBoundingClientRect(), y = r.y + 10;
-    const send = (type, x) => l.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: 9, clientX: x, clientY: y }));
-    send('pointerdown', r.x + 5); for (let x = 20; x <= 160; x += 20) send('pointermove', r.x + x);
-    await new Promise(s => setTimeout(s, 800));
-    const moved = Math.abs(api.head.rotation.y - y0); send('pointerup', r.x + 160);
-    return moved < 0.3;
-  });
+  // a sideways touch that starts on the picker is not a head turn; the same one on the skull is
+  const swipe = async sel => {
+    await wait(4000); // the head is back to its slow idle sway
+    return ev(async sel => {
+      const api = await (await import('/assets/js/hero.js')).skullReady, el = document.querySelector(sel);
+      const y0 = api.head.rotation.y, r = el.getBoundingClientRect(), y = r.y + 10;
+      const send = (type, x) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: 9, clientX: x, clientY: y }));
+      send('pointerdown', r.x + 5); for (let x = 20; x <= 160; x += 20) send('pointermove', r.x + x);
+      await new Promise(s => setTimeout(s, 800));
+      const moved = Math.abs(api.head.rotation.y - y0); send('pointerup', r.x + 160);
+      return moved;
+    }, sel);
+  };
+  out.pickerTouchNoTurn = (await swipe('.skull-faces label')) < 0.2;
+  out.skullTouchTurns = (await swipe('.skull-view')) > 0.4;
   await click('sad');
   await ev(async () => (await (await import('/assets/js/hero.js')).skullReady).renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
   await wait(800);
