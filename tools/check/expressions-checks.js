@@ -52,6 +52,21 @@ async page => {
   }
   out.touchSize = await ev(() => [...document.querySelectorAll('.skull-faces label')].every(l => { const r = l.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }));
 
+  // a sideways touch that starts on the picker is not a head turn
+  out.pickerTouchNoTurn = await ev(async () => {
+    const api = await (await import('/assets/js/hero.js')).skullReady, l = document.querySelector('.skull-faces label');
+    const y0 = api.head.rotation.y, r = l.getBoundingClientRect(), y = r.y + 10;
+    const send = (type, x) => l.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: 9, clientX: x, clientY: y }));
+    send('pointerdown', r.x + 5); for (let x = 20; x <= 160; x += 20) send('pointermove', r.x + x);
+    await new Promise(s => setTimeout(s, 800));
+    const moved = Math.abs(api.head.rotation.y - y0); send('pointerup', r.x + 160);
+    return moved < 0.3;
+  });
+  await click('sad');
+  await ev(async () => (await (await import('/assets/js/hero.js')).skullReady).renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
+  await wait(800);
+  out.stillSaysAngry = /angry brow$/.test(await label());
+
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(url); await live(); await wait(600);
   const r0 = await shot(); await click('sad'); await wait(200);

@@ -56,6 +56,7 @@ async function start() {
   const canvas = document.createElement('canvas');
   canvas.className = 'skull-canvas';
   canvas.setAttribute('aria-hidden', 'true');
+  const stillLabel = view.getAttribute('aria-label'); // the still is always the default face
   let api, lost = false, handles = null;
   const fallBack = () => {
     lost = true;
@@ -63,6 +64,7 @@ async function start() {
     handles = null;
     canvas.remove();
     root.dataset.skull = 'still';
+    view.setAttribute('aria-label', stillLabel);
     try { api?.dispose(); } catch { /* the context is already gone */ }
   };
   try {
@@ -83,7 +85,7 @@ async function start() {
   let touch = null;
   let held = null;    // a yaw from the head-turn handle, or null to follow the cursor
   const brow = [...EXPRESSIONS[DEFAULT_EXPRESSION].brow], vBrow = brow.map(() => 0);
-  let tBrow = [...brow];
+  let tBrow = EXPRESSIONS[DEFAULT_EXPRESSION].brow;
   let grabbed = false; // a handle is being dragged: the head stops following meanwhile
 
   function size() {
@@ -179,7 +181,7 @@ async function start() {
 
   // Touch: a mostly horizontal drag turns the skull; anything else is left to the page scroll.
   stage.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || held !== null) return;
+    if (e.pointerType !== 'touch' || held !== null || e.target.closest('.skull-foot')) return; // not from the picker
     touch = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, turning: false };
   }, { passive: true });
   stage.addEventListener('pointermove', (e) => {
@@ -242,7 +244,7 @@ async function start() {
     },
   };
   const picker = stage.querySelector('.skull-faces');
-  if (picker) mountExpressions({ picker, view, setFace(to) { tBrow = to; if (reduced) snapBrow(); pose.redraw(); } });
+  if (picker) mountExpressions({ picker, view, setFace(to) { if (to === tBrow) return; tBrow = to; if (reduced) snapBrow(); pose.redraw(); } });
   import('/assets/js/handles.js')
     .then(({ mountHandles }) => { if (!lost) handles = mountHandles({ stage, view, api, pose }); })
     .catch(() => { /* no handles; the skull still works */ });

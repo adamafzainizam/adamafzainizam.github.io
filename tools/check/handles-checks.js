@@ -50,7 +50,7 @@ async page => {
     const v = document.querySelector('.skull-view').getBoundingClientRect();
     return [...document.querySelectorAll('.skull-handle')].every(h => {
       const r = h.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-      return r.width >= 44 && r.height >= 44 && x >= v.left && x <= v.right && y >= v.top && y <= v.bottom;
+      return r.width > 43.9 && r.height > 43.9 && x >= v.left && x <= v.right && y >= v.top && y <= v.bottom;
     });
   });
   // every handle is the thing under its own centre, so a press there grabs that handle and not a neighbour

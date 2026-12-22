@@ -184,6 +184,11 @@
     .skull-faces label:hover span { color: var(--ink); }
     .skull-faces input:checked + span { color: var(--ink); border-color: var(--accent); }
     .skull-faces input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+    @media (forced-colors: active) {
+      .skull-faces span { border-color: Canvas; }
+      .skull-faces input:checked + span { border-color: Highlight; }
+    }
+    @media (pointer: coarse) { .skull-faces label { min-height: 44px; min-width: 44px; } }
     @media (max-width: 74.99rem) {
       .skull-foot { flex-wrap: wrap; }
       .skull-faces, .skull-credit { flex-basis: 100%; }

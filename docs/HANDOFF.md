@@ -8,7 +8,7 @@ Last updated 23 Dec 2026. Stage 3b (expressions) is built on branch `t3/continue
 - Browser checks run on the laptop on 13 Dec. Fixed then: hidden handle labels widening the page after a narrow resize.
 - Work section: one rail of six (draftdrill, Ohrin, applicable, NiMana, GMI Prospect, Campus Marketplace), each labelled web, ai or mobile. Below 75rem the strip is three per row. Subsections per field were considered and turned down; revisit with three solid AI projects.
 - Panel images for applicable (real `claims_check.py` output) and GMI Prospect (three screenshots from its public repo) were generated; `object-fit: contain` on #0a0e16.
-- Open: `handlesInsideView` in `handles-checks.js` read false in several runs on 13 Dec, then true; no failing handle was captured. `live` in `hero-checks.js` reads false.
+- `handlesInsideView` used to fail now and then: the browser reports a 44 px handle as 43.99994. The check now allows for it. `live` in `hero-checks.js` reads false.
 - Stage 3b (expressions): built, waiting for Adam to look at it. Picker under the skull: angry (default), neutral, sad, confused, suspicious. The GLB brow is now neutral and the vertex shader moves it (`BROW` in `skull-shaders.js`; presets in `expressions.js`, in mm). Angry matches the old baked model: positions within 0.11 mm, about 1% of drawn pixels differ (normals). Jaw and fangs do not change with the expression, and reset does not touch it.
 - Stages 4 to 7: not started. Adam checked the five-project version on a phone: looks good (GMI Prospect not yet seen on one). Stage 3a's review-fix commit has not had a second review.
 
@@ -60,6 +60,8 @@ Extra visuals, any stage: algorithmic-art.
 
 ## Checks
 
+Run the browser checks one at a time: several at once slow the software WebGL enough to fail the hover and focus checks.
+
 No browser needed: `node --test tools/check/*.test.mjs` (handle maths, anchors on the real model, and the layout across sizes and poses). Note `node --test tools/check/` does not work on Node 22.
 
 `playwright-cli run-code "$(cat tools/check/<file>.js)"` with the server running, in a fresh browser session each time.
@@ -73,6 +75,7 @@ No browser needed: `node --test tools/check/*.test.mjs` (handle maths, anchors o
 
 ## Known minor issues
 
+- For about ten minutes after stage 3b deploys, a recent visitor's cached files can mix with new ones (angry brow applied twice, or the still image only). It clears by itself.
 - Browser Back to `#p-ohrin` can land about 100px low.
 - Very wide screens (1920+) have side gutters from the old `.wrap` max-width.
 - The 1.17 MB model could be decimated further for phones.

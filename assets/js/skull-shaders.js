@@ -2,7 +2,7 @@
 // Pass 1 (LUM_*): the skull lit in greyscale into a small offscreen target.
 //   r = light, g = part (0 bone, 0.5 teeth, 1 fang), b = depth across the head's bounding sphere (0 near .. 1 far,
 //   background cleared to 2), a = coverage.
-// Chrome: a stock MeshStandardMaterial, rendered only inside the lens box (only while the lens is on).
+// Chrome: a stock MeshStandardMaterial (with BROW patched in for the skull itself), rendered only inside the lens box (only while the lens is on).
 // Dots (DOTS_FRAGMENT): one texel per braille dot, decides each dot from pass 1.
 // Composite (COMPOSITE_*): full screen, draws the 2x4 braille cells and blends the chrome in under the lens.
 
