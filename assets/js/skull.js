@@ -243,8 +243,10 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
     chromeRT.setSize(Math.max(1, pw), Math.max(1, ph));
   }
 
+  let drawing = null; // stage 7: blueprint mode draws the skull its own way
   function render() {
     renderer.info.reset();
+    if (drawing) return drawing();
     draw({ target: null, chromeT: chromeRT, w: cssW, h: cssH, premultiply: true });
   }
 
@@ -333,6 +335,8 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
       return true;
     },
     render,
+    setDrawing(fn) { drawing = fn; },
+    parts: { scene, meshes, browUniforms, anchorPts }, // for blueprint-skull.js
     toImage,
     dispose() {
       canvas.removeEventListener('webglcontextlost', lost);

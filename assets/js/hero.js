@@ -217,6 +217,7 @@ async function start() {
       if (!raf) drawOnce(); // reduced motion, or the loop is paused
     },
   };
+  api.redraw = pose.redraw;
   const picker = stage.querySelector('.skull-faces');
   if (picker) pose.resetFace = mountExpressions({ picker, view, setFace(to) { if (to === tBrow) return; tBrow = to; if (reduced) snapBrow(); pose.redraw(); } });
   import('/assets/js/handles.js')

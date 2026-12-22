@@ -31,7 +31,8 @@ export function mountExpressions({ picker, view, setFace }) {
     const e = EXPRESSIONS[picker.querySelector('input:checked')?.value];
     if (!e) return;
     setFace(e.brow);
-    view.setAttribute('aria-label', `a chrome skull with vampire fangs and ${e.label}`);
+    const what = document.documentElement.dataset.look === 'blueprint' ? 'a drawing of a skull from above, the front and the side,' : 'a chrome skull';
+    view.setAttribute('aria-label', `${what} with vampire fangs and ${e.label}`);
   };
   picker.addEventListener('change', pick);
   pick(); // a choice made before the skull was live, or one the browser kept across a reload
