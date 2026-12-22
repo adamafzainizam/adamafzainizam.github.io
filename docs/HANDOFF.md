@@ -1,6 +1,6 @@
 # Handoff: playground portfolio
 
-Last updated 23 Dec 2026. Stage 3b (expressions) is built on branch `t3/continue-work`, not merged or pushed. Stage 3a and the six-project rail are live. Pushing `main` deploys the live site; push it only when Adam says so.
+Last updated 23 Dec 2026. Stage 3b (expressions) is merged into `playground` and `main` locally, not pushed yet. Stage 3a and the six-project rail are live. Pushing `main` deploys the live site; push it only when Adam says so.
 
 ## Where things stand
 
@@ -9,7 +9,7 @@ Last updated 23 Dec 2026. Stage 3b (expressions) is built on branch `t3/continue
 - Work section: one rail of six (draftdrill, Ohrin, applicable, NiMana, GMI Prospect, Campus Marketplace), each labelled web, ai or mobile. Below 75rem the strip is three per row. Subsections per field were considered and turned down; revisit with three solid AI projects.
 - Panel images for applicable (real `claims_check.py` output) and GMI Prospect (three screenshots from its public repo) were generated; `object-fit: contain` on #0a0e16.
 - `handlesInsideView` used to fail now and then: the browser reports a 44 px handle as 43.99994. The check now allows for it. `live` in `hero-checks.js` reads false.
-- Stage 3b (expressions): built, waiting for Adam to look at it. Picker under the skull: angry (default), neutral, sad, confused, suspicious. The GLB brow is now neutral and the vertex shader moves it (`BROW` in `skull-shaders.js`; presets in `expressions.js`, in mm). Angry matches the old baked model: positions within 0.11 mm, about 1% of drawn pixels differ (normals). Jaw and fangs do not change with the expression, and reset does not touch it.
+- Stage 3b (expressions): built, Adam is happy with it (not yet seen on a phone). Picker under the skull: angry (default), neutral, sad, confused, suspicious. The GLB brow is now neutral and the vertex shader moves it (`BROW` in `skull-shaders.js`; presets in `expressions.js`, in mm). Angry matches the old baked model: positions within 0.11 mm, about 1% of drawn pixels differ (normals). Jaw and fangs do not change with the expression, and reset also goes back to angry. A face alone does not show the reset button.
 - Stages 4 to 7: not started. Adam checked the five-project version on a phone: looks good (GMI Prospect not yet seen on one). Stage 3a's review-fix commit has not had a second review.
 
 Preview: `python3 -m http.server 4000 --bind 127.0.0.1 --directory ~/Documents/adamafzainizam.github.io`, then http://127.0.0.1:4000/
@@ -22,7 +22,7 @@ Also fixed: a rail race where a strip click soon after a wheel notch could be dr
 
 ## Next up
 
-1. Adam looks at stage 3b, then merge. After that, stage 4 (beat pad): short design chat first.
+1. Push `main` when Adam says so. Then stage 4 (beat pad): short design chat first.
 
 Stage 3a design: `docs/superpowers/specs/2026-12-12-stage3a-handles-design.md`, plan: `docs/superpowers/plans/2026-12-12-stage3a-handles.md`. Decisions: once the head is dragged it stops following the cursor until reset; the pose stays on release; Home resets one handle; Up/Right raise a value (Up opens the jaw); on phones the handles show faintly and lines/readouts wait for a touch.
 
@@ -60,7 +60,7 @@ Extra visuals, any stage: algorithmic-art.
 
 ## Checks
 
-Run the browser checks one at a time: several at once slow the software WebGL enough to fail the hover and focus checks.
+Run the browser checks one at a time: software WebGL is slow (about 10 fps), and several at once can make timed checks fail.
 
 No browser needed: `node --test tools/check/*.test.mjs` (handle maths, anchors on the real model, and the layout across sizes and poses). Note `node --test tools/check/` does not work on Node 22.
 

@@ -25,7 +25,7 @@ export function springFace(now, v, to, dt) {
   return moving;
 }
 
-// Wires the radios in index.html. setFace(brow) comes from hero.js.
+// Wires the radios in index.html. setFace(brow) comes from hero.js. Returns a function that goes back to the default.
 export function mountExpressions({ picker, view, setFace }) {
   const pick = () => {
     const e = EXPRESSIONS[picker.querySelector('input:checked')?.value];
@@ -35,4 +35,8 @@ export function mountExpressions({ picker, view, setFace }) {
   };
   picker.addEventListener('change', pick);
   pick(); // a choice made before the skull was live, or one the browser kept across a reload
+  return () => {
+    picker.querySelector(`input[value="${DEFAULT_EXPRESSION}"]`).checked = true;
+    pick();
+  };
 }

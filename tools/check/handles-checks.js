@@ -15,6 +15,8 @@ async page => {
     return { jaw: api.jaw.rotation.x, ul: api.fangScale('upperL'), yaw: api.head.rotation.y };
   });
   const opacity = () => ev(() => +getComputedStyle(document.querySelector('.skull-overlay')).opacity);
+  // the fade is 250 ms, but software WebGL runs at about 10 fps, so wait for it rather than a fixed time
+  const fadesIn = () => page.waitForFunction(() => +getComputedStyle(document.querySelector('.skull-overlay')).opacity > 0.9, null, { timeout: 3000 }).then(() => true, () => false);
   const box = sel => ev(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
   const text = sel => ev(s => document.querySelector(s).textContent, sel);
   const drag = async (sel, dx, dy) => {
@@ -38,13 +40,13 @@ async page => {
   await page.mouse.move(5, 5); await wait(500);
   out.hiddenAtRest = (await opacity()) < 0.05 && await ev(() => document.querySelector('.skull-reset').hidden);
   const stage = await box('.skull-view');
-  await page.mouse.move(stage.x, stage.y); await wait(500);
-  out.hoverShows = (await opacity()) > 0.9;
-  await page.mouse.move(5, 5); await wait(500);
+  await page.mouse.move(stage.x, stage.y);
+  out.hoverShows = await fadesIn();
+  await page.mouse.move(5, 5); await wait(1200);
   // keyboard focus (Tab away and back, so :focus-visible matches as it would for a real keyboard user)
   await ev(() => document.querySelector('.skull-handle[data-handle="jaw"]').focus());
-  await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab'); await wait(400);
-  out.focusShows = (await opacity()) > 0.9;
+  await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab');
+  out.focusShows = (await opacity()) < 0.9 && await fadesIn();
   await ev(() => document.activeElement.blur());
   out.handlesInsideView = await ev(() => {
     const v = document.querySelector('.skull-view').getBoundingClientRect();

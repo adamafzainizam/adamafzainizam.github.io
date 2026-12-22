@@ -38,6 +38,12 @@ async page => {
   out.angryComesBack = diff(angry, await shot()) === 0;
   // the picker is not part of the pose: no reset button
   out.notAPose = await ev(() => document.querySelector('.skull-reset')?.hidden === true);
+  // reset puts the face back too
+  await click('sad');
+  await ev(() => document.querySelector('.skull-handle[data-handle="jaw"]').focus());
+  await page.keyboard.press('ArrowUp'); await wait(300);
+  await page.click('.skull-reset'); await wait(2500);
+  out.resetFace = (await checked()) === 'angry' && /angry brow$/.test(await label()) && diff(angry, await shot()) === 0;
   await ev(() => document.querySelector('.skull-faces input:checked').focus());
   await page.keyboard.press('ArrowRight');
   out.keys = (await checked()) === 'neutral';

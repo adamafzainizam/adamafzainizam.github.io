@@ -244,7 +244,7 @@ async function start() {
     },
   };
   const picker = stage.querySelector('.skull-faces');
-  if (picker) mountExpressions({ picker, view, setFace(to) { if (to === tBrow) return; tBrow = to; if (reduced) snapBrow(); pose.redraw(); } });
+  if (picker) pose.resetFace = mountExpressions({ picker, view, setFace(to) { if (to === tBrow) return; tBrow = to; if (reduced) snapBrow(); pose.redraw(); } });
   import('/assets/js/handles.js')
     .then(({ mountHandles }) => { if (!lost) handles = mountHandles({ stage, view, api, pose }); })
     .catch(() => { /* no handles; the skull still works */ });
