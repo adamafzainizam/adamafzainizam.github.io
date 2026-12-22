@@ -1,10 +1,11 @@
 # Handoff: playground portfolio
 
-Last updated 23 Dec 2026. Stage 3b (expressions) and the all-chrome skull are merged into `playground` and `main` and live. Pushing `main` deploys the live site; push it only when Adam says so.
+Last updated 23 Dec 2026. Stage 3b (expressions), the all-chrome skull and stage 4 (drum machine) are merged into `playground` and `main` and live. Pushing `main` deploys the live site; push it only when Adam says so.
 
 ## Where things stand
 
-- **Chrome skull (23 Dec), live:** the braille-dot shader and the cursor lens are gone; the whole skull is chrome. Studio panels: `makeEnvScene()` in `skull.js`; the rest: `SKULL_TUNING`. Bone, teeth and fangs all share one chrome (Adam's choice). `lowerQuality()` drops detail when frames stay over 42 ms (no GPU). `api.pulse()` now brightens the chrome (beat pad hook); `api.setLens` is gone; `toImage` takes only width and height. The page's background dot field stays and now also responds to the cursor over the skull. Older notes about dots, `cell` or the lens describe the previous look.
+- **Drum machine, stage 4 (23 Dec), live:** an easter egg below the footer, past an empty stretch (`padding-top: 60svh`), with nothing linking to it. Adam's choice; it was first right under the hero and felt too much like a core part of the site. A 4 by 16 step sequencer (kick, snare, hat, bass) with chrome pads. It does not drive the skull, which cannot be seen from there; the music stops when the pads leave the screen. Turned down on the way: a tilted 3D macropad (looked like its reference), fangs or teeth as keys (overkill, hard to click). Not yet done: Adam's ears on the sounds, a real phone.
+- **Chrome skull (23 Dec), live:** the braille-dot shader and the cursor lens are gone; the whole skull is chrome. Studio panels: `studioEnv()` in `studio.js` (shared with the pads); the rest: `SKULL_TUNING`. Bone, teeth and fangs all share one chrome (Adam's choice). `lowerQuality()` drops detail when frames stay over 42 ms (no GPU). `api.pulse()` now brightens the chrome (nothing uses it now); `api.setLens` is gone; `toImage` takes only width and height. The page's background dot field stays and now also responds to the cursor over the skull. Older notes about dots, `cell` or the lens describe the previous look.
 
 - Stage 1 (braille skull hero), stage 2 (pinned project rail) and stage 3a (drag handles + measurement overlay): built and live.
 - Browser checks run on the laptop on 13 Dec. Fixed then: hidden handle labels widening the page after a narrow resize.
@@ -12,7 +13,7 @@ Last updated 23 Dec 2026. Stage 3b (expressions) and the all-chrome skull are me
 - Panel images for applicable (real `claims_check.py` output) and GMI Prospect (three screenshots from its public repo) were generated; `object-fit: contain` on #0a0e16.
 - `handlesInsideView` used to fail now and then: the browser reports a 44 px handle as 43.99994. The check now allows for it. `live` in `hero-checks.js` reads false.
 - Stage 3b (expressions): built, Adam is happy with it (not yet seen on a phone). Picker under the skull: angry (default), neutral, sad, confused, suspicious. The GLB brow is now neutral and the vertex shader moves it (`BROW` in `skull-shaders.js`; presets in `expressions.js`, in mm). Angry matches the old baked model: positions within 0.11 mm, about 1% of drawn pixels differ (normals). Jaw and fangs do not change with the expression, and reset also goes back to angry. A face alone does not show the reset button.
-- Stages 4 to 7: not started. Adam checked the five-project version on a phone: looks good (GMI Prospect not yet seen on one). Stage 3a's review-fix commit has not had a second review.
+- Stages 5 to 7: not started. Adam checked the five-project version on a phone: looks good (GMI Prospect not yet seen on one). Stage 3a's review-fix commit has not had a second review.
 
 Preview: `python3 -m http.server 4000 --bind 127.0.0.1 --directory ~/Documents/adamafzainizam.github.io`, then http://127.0.0.1:4000/
 
@@ -24,7 +25,7 @@ Also fixed: a rail race where a strip click soon after a wheel notch could be dr
 
 ## Next up
 
-1. Stage 4 (beat pad). Proposed to Adam, not yet agreed: 4 rows (kick, snare, hat, bass) by 16 steps, about 140 bpm, all Web Audio; skull pulses on the kick and the jaw snaps on the snare (unless posed); its own strip right below the hero, with a pattern already filled in.
+1. Stage 5 (save as PNG). Design chat with Adam first.
 
 Stage 3a design: `docs/superpowers/specs/2026-12-12-stage3a-handles-design.md`, plan: `docs/superpowers/plans/2026-12-12-stage3a-handles.md`. Decisions: once the head is dragged it stops following the cursor until reset; the pose stays on release; Home resets one handle; Up/Right raise a value (Up opens the jaw); on phones the handles show faintly and lines/readouts wait for a touch.
 
@@ -39,7 +40,7 @@ Stage 3a design: `docs/superpowers/specs/2026-12-12-stage3a-handles-design.md`, 
 Each gets a short design chat and Adam's OK before building.
 
 3. **Drag handles and measurement overlay.** Handles on jaw and fangs with live readouts; overlay like a technical drawing (dashed lines, ticks, callouts). Hooks: `api.jaw` (rotation.x, rest 0.24, positive opens), `api.fangs.{upperL,upperR,lowerL,lowerR}`. Skills: threejs-interaction, apple-design (drag and spring feel), img2threejs only if modelling from a reference image.
-4. **Beat pad.** Small step sequencer that pulses the skull and dots. Silent until the visitor presses play. Plain Web Audio, no skill. Hook: `api.pulse(0..1)`.
+4. **Beat pad.** Done, see above.
 5. **Save as PNG.** Export whatever the visitor made of the skull. Hook: `api.toImage({width, height, chrome})`.
 6. **Chrome shards.** Orbit the skull, one per project; clicking jumps to it. Hook: `jumpTo(index | id)` from `assets/js/rail.js`. Skills: threejs-interaction, apple-design.
 7. **Blueprint mode.** A toggle that redraws the whole site as a technical drawing.
@@ -58,6 +59,7 @@ Extra visuals, any stage: algorithmic-art.
 
 - `assets/js/handles.js` the overlay (handles, lines, callouts, reset), loaded by hero.js once the skull is live. `handle-math.js` limits, drag maths, readouts and `layoutHandles()` (where every handle and callout goes, so nothing overlaps). Skull API gained `anchors()`, `fangLength`, `fangBaseMm`, `fangScale`, `setFangScale`, `jawRest`.
 - `assets/js/hero.js` input, motion, lazy load, fallback. `skull.js` + `skull-shaders.js` rendering (`SKULL_TUNING`). `rail.js` rail.
+- `assets/js/beat-pad.js` the drum machine: real buttons in a CSS grid, with the 3D pads placed from the buttons' positions, so clicks always match (never tilt or move the pads with the cursor). `beat-math.js` pattern, timing, arrow keys; `beat-audio.js` the synth kit and clock.
 - Plan for stages 1-2: `docs/superpowers/plans/2026-12-11-skull-hero-and-rail.md`. Deviations from it: jaw rest 0.24, yaw -0.3, longer fangs, three.js left unminified.
 
 ## Checks
@@ -72,6 +74,7 @@ No browser needed: `node --test tools/check/*.test.mjs` (handle maths, anchors o
 - `rail-regressions.js`: slow wheel, click during snap, resize keeps place, fit at laptop sizes.
 - `handles-checks.js`: stage 3a (hidden at rest, hover/focus show, each handle on top, drags, head hold, reset, keys, resize, context loss, reduced motion).
 - `expressions-checks.js`: stage 3b (default, all five differ, angry comes back exactly, keys, layout at four widths, reduced motion, no skull).
+- `beat-checks.js`: stage 4 (below the footer, loads late, pads match buttons, timing, drag, undo, keys, audio levels, phone, reduced motion, no WebGL).
 - `node tools/check/glb-contract.mjs assets/models/skull.glb --final`: the model, including that its brow is neutral.
 - `tools/check/skull.html`: `window.runChecks()` for the renderer.
 

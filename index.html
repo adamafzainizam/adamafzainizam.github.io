@@ -229,6 +229,49 @@
       .sig-hero { width: min(100%, 22rem); }
     }
 
+    /* Stage 4: beat pad, a step sequencer with chrome pads (built by assets/js/beat-pad.js). An easter egg: it waits below the footer, past an empty stretch, and nothing links to it. Hidden without scripts. */
+    .beat { padding: 60vh 0 3.5rem; padding-top: 60svh; }
+    html:not(.js) .beat { display: none; }
+    .beat-head h2 { font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.02em; }
+    .beat-head .body { margin-top: 0.375rem; max-width: 62ch; }
+    .beat-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+    .beat-controls [data-beat-key="play"] { min-width: 7rem; }
+    .beat-controls [data-beat-key="clear"] { min-width: 5.5rem; }
+    .beat-tempo { display: flex; align-items: center; }
+    .beat-tempo .btn { width: 2.75rem; padding: 0; font-size: 1.25rem; }
+    .beat-tempo .btn:disabled { opacity: 0.4; cursor: default; }
+    .beat-bpm { min-width: 5.5rem; text-align: center; font: 700 0.9375rem/1 var(--pixel); font-variant-numeric: tabular-nums; }
+    .beat-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem clamp(2rem, 4vw, 5rem); align-items: end; }
+    /* Four beats of four, a wider gap between beats. The buttons are the layout; the canvas draws its pads from them. */
+    .beat-view { position: relative; margin-top: 2rem; display: grid; grid-template-columns: 3.75rem repeat(4, minmax(0, 1fr)); gap: 0.375rem 1rem; }
+    .beat-row { display: contents; }
+    .beat-name { grid-area: var(--r) / 1; align-self: center; font: 700 1rem/1 var(--pixel); color: var(--ink-2); }
+    .beat-name[data-half="1"] { display: none; }
+    .beat-four { grid-area: var(--r) / calc(var(--b) + 2); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.375rem; }
+    .beat-key { position: relative; min-width: 0; padding: 0; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 0; background: var(--denim); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .beat-key::after { content: ""; position: absolute; inset: -0.25rem; } /* no dead gaps between pads */
+    .beat-key[aria-pressed="true"] { background: #dfe7f5; }
+    .beat-key[data-now] { border-color: var(--ink); }
+    .beat-key[data-now][aria-pressed="true"] { background: var(--accent); }
+    .beat:not([data-beat]) .beat-key { visibility: hidden; }
+    .beat-canvas { position: absolute; inset: -1.5rem calc(-1 * clamp(1rem, 4vw, 4.5rem)); width: calc(100% + 2 * clamp(1rem, 4vw, 4.5rem)); max-width: none; height: calc(100% + 3rem); pointer-events: none; }
+    .beat[data-beat="live"] .beat-key:is(*, [data-now], [aria-pressed]) { border-color: transparent; background: none; }
+    /* Small screens: the bar in two halves, one under the other, all four sounds in each. */
+    @media (max-width: 56rem) {
+      .beat-head { grid-template-columns: minmax(0, 1fr); }
+      .beat-view { grid-template-columns: 2.75rem repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto) 0.75rem repeat(4, auto); gap: 0.25rem 0.625rem; }
+      .beat-name { font-size: 0.8125rem; }
+      .beat-name[data-half="1"] { display: block; grid-row: calc(var(--r) + 5); }
+      .beat-four { gap: 0.25rem; }
+      .beat-four[data-half="1"] { grid-area: calc(var(--r) + 5) / var(--b); }
+      .beat-key { aspect-ratio: 1 / 1.15; }
+      .beat-key::after { inset: -0.125rem; }
+      .beat-controls { gap: 0.5rem; }
+      .beat-controls [data-beat-key="play"] { min-width: 5rem; padding: 0 1rem; }
+      .beat-controls [data-beat-key="clear"] { min-width: 4.5rem; padding: 0 1rem; }
+      .beat-bpm { min-width: 5rem; }
+    }
+
     /* Ticker */
     .ticker { overflow: hidden; border-block: 1px solid var(--line); background: rgb(13 23 41 / 0.55); -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
     .ticker-track { display: flex; width: max-content; }
@@ -655,6 +698,27 @@
     </div>
   </footer>
 
+  <section id="beat" class="beat" aria-labelledby="beat-title">
+    <div class="wrap">
+      <div class="beat-head">
+        <div>
+          <h2 id="beat-title">you found the drum machine</h2>
+          <p class="body">press play, then tap the pads to change the beat.</p>
+        </div>
+        <div class="beat-controls">
+          <button class="btn btn-quiet" type="button" data-beat-key="play">play</button>
+          <div class="beat-tempo" role="group" aria-label="tempo">
+            <button class="btn btn-quiet" type="button" data-beat-key="slower" aria-label="slower">&minus;</button>
+            <span class="beat-bpm" aria-live="polite">140 bpm</span>
+            <button class="btn btn-quiet" type="button" data-beat-key="faster" aria-label="faster">+</button>
+          </div>
+          <button class="btn btn-quiet" type="button" data-beat-key="clear">clear</button>
+        </div>
+      </div>
+      <div class="beat-view"></div>
+    </div>
+  </section>
+
   <script>
     (function () {
       var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -731,5 +795,6 @@
   </script>
   <script type="module" src="/assets/js/hero.js"></script>
   <script type="module" src="/assets/js/rail.js"></script>
+  <script type="module" src="/assets/js/beat-pad.js"></script>
 </body>
 </html>
