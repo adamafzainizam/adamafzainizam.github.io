@@ -20,6 +20,9 @@ export function layoutViews(w, h, { x, y, z }, drop) {
   };
 }
 
+// The short way round between two angles, so a drag past straight-left (where atan2 jumps from pi to -pi) stays smooth.
+export const turnBetween = (from, to) => { const d = to - from; return d - 2 * Math.PI * Math.round(d / (2 * Math.PI)); };
+
 const n = v => +v.toFixed(1);
 const line = (x1, y1, x2, y2, cls = '') => `<path${cls && ` class="${cls}"`} d="M${n(x1)} ${n(y1)}L${n(x2)} ${n(y2)}"/>`;
 const arrow = (x, y, dx, dy) => `<path class="head" d="M${n(x)} ${n(y)}l${n(-dx * 8 - dy * 2.6)} ${n(-dy * 8 - dx * 2.6)}l${n(dy * 5.2)} ${n(dx * 5.2)}z"/>`;

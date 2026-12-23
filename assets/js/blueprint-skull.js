@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { BROW, SCREEN_VERTEX } from './skull-shaders.js';
 import { JAW, clamp, jawReadout, stepJaw } from './handle-math.js';
-import { PAD, layoutViews, sheetLines } from './blueprint-math.js';
+import { PAD, layoutViews, sheetLines, turnBetween } from './blueprint-math.js';
 
 const DEG = 180 / Math.PI;
 const surface = (brow, uniforms, lift = 0) => new THREE.ShaderMaterial({
@@ -172,11 +172,14 @@ export function mountDrawing({ api, view }) {
     handle.setPointerCapture(e.pointerId);
     handle.focus({ preventScroll: true });
     handle.classList.add('is-active');
-    drag = { id: e.pointerId, from: jaw.rotation.x + angle(e) };
+    drag = { id: e.pointerId, at: angle(e), rx: jaw.rotation.x };
   });
   handle.addEventListener('pointermove', e => {
     if (e.pointerId !== drag?.id) return;
-    jaw.rotation.x = clamp(drag.from - angle(e), JAW.min, JAW.max);
+    const at = angle(e);
+    drag.rx -= turnBetween(drag.at, at); // not clamped, so the chin meets the pointer again on the way back
+    drag.at = at;
+    jaw.rotation.x = clamp(drag.rx, JAW.min, JAW.max);
     api.redraw();
   });
   const letGo = e => { if (e.pointerId === drag?.id) { drag = null; handle.classList.remove('is-active'); } };

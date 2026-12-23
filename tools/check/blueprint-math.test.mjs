@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MARGIN, GAP, layoutViews, sheetLines, dimH } from '../../assets/js/blueprint-math.js';
+import { MARGIN, GAP, layoutViews, sheetLines, dimH, turnBetween } from '../../assets/js/blueprint-math.js';
 
+test('a turn goes the short way round, also past straight left', () => {
+  assert.ok(Math.abs(turnBetween(3, 3.2 - 2 * Math.PI) - 0.2) < 1e-9);
+  assert.ok(Math.abs(turnBetween(3.2 - 2 * Math.PI, 3) + 0.2) < 1e-9);
+  assert.ok(Math.abs(turnBetween(1, 0.7) + 0.3) < 1e-9);
+});
 const size = { x: 131, y: 222, z: 196 }, drop = 35;
 test('the three views line up, keep one scale and stay on the sheet with the jaw wide open', () => {
   for (const [w, h] of [[528, 722], [358, 448], [288, 360], [900, 1100], [700, 500], [650, 900]]) {

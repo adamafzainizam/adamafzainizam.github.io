@@ -4,7 +4,7 @@
 // idle sway and touch turning stop until reset.
 // Stage 3b: the expression picker sets a target brow; the frame loop springs to it.
 
-import { EXPRESSIONS, DEFAULT_EXPRESSION, springFace, mountExpressions } from './expressions.js';
+import { EXPRESSIONS, DEFAULT_EXPRESSION, springFace, mountExpressions, skullName } from './expressions.js';
 
 const root = document.documentElement;
 const stage = document.getElementById('skull-stage');
@@ -59,7 +59,6 @@ async function start() {
   const canvas = document.createElement('canvas');
   canvas.className = 'skull-canvas';
   canvas.setAttribute('aria-hidden', 'true');
-  const stillLabel = view.getAttribute('aria-label'); // the still is always the default face
   let api, lost = false, handles = null;
   const fallBack = () => {
     lost = true;
@@ -67,7 +66,7 @@ async function start() {
     handles = null;
     canvas.remove();
     root.dataset.skull = 'still';
-    view.setAttribute('aria-label', stillLabel);
+    view.setAttribute('aria-label', `${skullName()} with vampire fangs and ${EXPRESSIONS[DEFAULT_EXPRESSION].label}`); // the stills are always the default face
     try { api?.dispose(); } catch { /* the context is already gone */ }
   };
   try {
@@ -109,7 +108,9 @@ async function start() {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     // Every browser frame counts, also the ones the idle sway skips below, so the refresh rate doesn't matter.
-    if (tick) slow = now - tick > SLOW_FRAME ? slow + 1 : Math.max(0, slow - 1);
+    // Blueprint mode and the change to it say nothing about how fast the chrome skull draws, so they don't count.
+    if (root.dataset.look || root.dataset.turning) slow = 0;
+    else if (tick) slow = now - tick > SLOW_FRAME ? slow + 1 : Math.max(0, slow - 1);
     tick = now;
     if (slow >= SLOW_LIMIT && now - steppedAt > STEP_GAP) { slow = 0; steppedAt = now; api.lowerQuality(); }
     const idle = !touch && !grabbed && now - lastInput > IDLE_AFTER;

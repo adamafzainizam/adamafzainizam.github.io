@@ -25,14 +25,16 @@ export function springFace(now, v, to, dt) {
   return moving;
 }
 
+// What the skull's label calls it in the current look; the face comes after it.
+export const skullName = () => (document.documentElement.dataset.look === 'blueprint' ? 'a drawing of a skull from above, the front and the side,' : 'a chrome skull');
+
 // Wires the radios in index.html. setFace(brow) comes from hero.js. Returns a function that goes back to the default.
 export function mountExpressions({ picker, view, setFace }) {
   const pick = () => {
     const e = EXPRESSIONS[picker.querySelector('input:checked')?.value];
     if (!e) return;
     setFace(e.brow);
-    const what = document.documentElement.dataset.look === 'blueprint' ? 'a drawing of a skull from above, the front and the side,' : 'a chrome skull';
-    view.setAttribute('aria-label', `${what} with vampire fangs and ${e.label}`);
+    view.setAttribute('aria-label', `${skullName()} with vampire fangs and ${e.label}`);
   };
   picker.addEventListener('change', pick);
   pick(); // a choice made before the skull was live, or one the browser kept across a reload

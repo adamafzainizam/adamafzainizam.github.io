@@ -401,7 +401,7 @@
       [data-look="blueprint"] .chrome { background: none; color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1px var(--ink); }
       [data-look="blueprint"] h1.name { -webkit-text-stroke-width: 1.5px; letter-spacing: -0.045em; font-size: clamp(3rem, 18.6cqi, 10.5rem); line-height: 0.9226; padding-bottom: 0.0839em; } /* a little smaller, in the same space */
       [data-look="blueprint"] h2.chrome { letter-spacing: -0.02em; }
-      [data-look="blueprint"] .email { letter-spacing: -0.03em; font-size: clamp(1.1rem, 4.75vw, 4.275rem); line-height: 1.684; }
+      [data-look="blueprint"] .email { letter-spacing: -0.0228em; font-size: clamp(1.1rem, 4.75vw, 4.275rem); line-height: 1.684; } /* as wide as in chrome, so it wraps at the same places */
     }
     [data-look="blueprint"] .sig { background: var(--ink); filter: none; }
     [data-look="blueprint"] .btn { background: var(--bg); color: var(--ink); border: 1px solid var(--ink); box-shadow: none; }
@@ -413,7 +413,7 @@
     [data-look="blueprint"] #work .win-body { background: var(--bg); isolation: isolate; }
     /* Screenshots become white lines on the paper: dark ones lose their background, light ones are inverted first. Pointing at one shows the real thing. */
     [data-look="blueprint"] #work .win-body img { filter: grayscale(1) brightness(var(--lift, 0.85)) contrast(1.5); mix-blend-mode: screen; transition: none; }
-    [data-look="blueprint"] #work #p-draftdrill .win-body img { filter: grayscale(1) invert(1) contrast(1.25); }
+    [data-look="blueprint"] #p-draftdrill .win-body img { filter: grayscale(1) invert(1) contrast(1.25); }
     [data-look="blueprint"] #p-nimana { --lift: 2; }
     [data-look="blueprint"] #p-applicable { --lift: 1.9; }
     @media (hover: hover) { [data-look="blueprint"] #work .card :is(.panel-shot:hover, .panel-shot:focus-within) .win-body img { filter: none; mix-blend-mode: normal; } }
@@ -422,6 +422,7 @@
     [data-look="blueprint"]:not([data-drawing]) .skull-view { background: url("/assets/site/skull-drawing.webp") center / contain no-repeat; }
     [data-look="blueprint"][data-drawing][data-skull="live"] .skull-canvas { opacity: 1; }
     [data-look="blueprint"][data-skull="still"] .skull-view { background: url("/assets/site/skull-drawing.webp") center / contain no-repeat; }
+    @media (forced-colors: active) { html[data-look="blueprint"] #skull-stage .skull-view { forced-color-adjust: none; background-color: #10305f; } } /* the lines are near white */
     [data-look="blueprint"] .skull-overlay > :not(.skull-reset) { display: none; }
     [data-look="blueprint"] .skull-callout { background: var(--bg); }
     [data-look="blueprint"] .skull-reset { background: var(--bg); translate: var(--bp-reset); transform: translate(-100%, -100%); }

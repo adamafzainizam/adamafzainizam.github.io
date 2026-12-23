@@ -214,6 +214,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   let cssW = canvas.clientWidth || canvas.width || 300;
   let cssH = canvas.clientHeight || canvas.height || 375;
   let quality = 0;
+  let drawing = null; // stage 7: blueprint mode draws the skull its own way
   let chromeRT = chromeTarget(1, 1, QUALITY[0].samples); // sized by resize()
   let pulseAmt = 0, pulseAt = 0;
 
@@ -237,13 +238,13 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
   function resize(width, height) {
     cssW = Math.max(1, width);
     cssH = Math.max(1, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY[quality].pr));
+    // The drawing is only redrawn on a change, so it stays sharp where the moving skull had to give up detail.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, drawing ? Math.max(1.5, QUALITY[quality].pr) : QUALITY[quality].pr));
     renderer.setSize(cssW, cssH, false);
     const { width: pw, height: ph } = canvas;
     chromeRT.setSize(Math.max(1, pw), Math.max(1, ph));
   }
 
-  let drawing = null; // stage 7: blueprint mode draws the skull its own way
   function render() {
     renderer.info.reset();
     if (drawing) return drawing();
@@ -335,7 +336,7 @@ async function build(renderer, canvas, modelUrl, onContextLost) {
       return true;
     },
     render,
-    setDrawing(fn) { drawing = fn; },
+    setDrawing(fn) { if (fn !== drawing) { drawing = fn; resize(cssW, cssH); } }, // clears the canvas: render() after it
     parts: { scene, meshes, browUniforms, anchorPts }, // for blueprint-skull.js
     toImage,
     dispose() {
